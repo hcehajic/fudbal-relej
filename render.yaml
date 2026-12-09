@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: fudbal-relej
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: echo ok
+    startCommand: node server.js
+    healthCheckPath: /health

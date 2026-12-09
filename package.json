@@ -1,0 +1,8 @@
+{
+  "name": "fudbal-relej",
+  "version": "1.0.0",
+  "description": "WebSocket relej za online utakmice aplikacije Fudbalska karijera (APEX app 130). Bez zavisnosti.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
