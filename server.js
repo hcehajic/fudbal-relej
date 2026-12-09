@@ -27,14 +27,21 @@ function frame(op, payload) {
 class Conn {
   constructor(sock) {
     this.sock = sock; this.buf = Buffer.alloc(0); this.open = true; this.alive = true;
-    this.frag = null; this.onmsg = null; this.onclose = null;
+    this.frag = null; this.onmsg = null; this.onclose = null; this.pend = null;
     sock.setNoDelay(true);
+    sock.on('drain', () => { if (this.pend) { const t = this.pend; this.pend = null; this.send(t); } });
     sock.on('data', d => this.data(d));
     sock.on('close', () => this.end());
     sock.on('error', () => this.end());
     conns.add(this);
   }
   send(text) { if (this.open) this.sock.write(frame(1, Buffer.from(text))); }
+  // stanje igre: ako primalac kasni (spora mreza), ne gomilaj red nego posalji samo zadnje stanje
+  sendLatest(text) {
+    if (!this.open) return;
+    if (this.sock.writableLength > 8192) { this.pend = text; return; }
+    this.send(text);
+  }
   ping() { if (this.open) this.sock.write(frame(9, Buffer.alloc(0))); }
   close(code, why) {
     if (!this.open) return;
@@ -106,7 +113,8 @@ function join(ws, url) {
   if (room[j]) room[j].send('o1');
   ws.onmsg = m => {
     const c = m[0];
-    if (c === 'd' || c === 'k') { if (room[j]) room[j].send(m); }
+    if (c === 'd') { if (room[j]) room[j].sendLatest(m); }
+    else if (c === 'k') { if (room[j]) room[j].send(m); }
     else if (c === 'p') ws.send('P' + m.slice(1));
   };
   ws.onclose = () => {
