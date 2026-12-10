@@ -110,7 +110,7 @@ canvas{display:block}
 <div id="pow"><b id="powb"></b></div>
 <div id="joy"><div id="knobBase"><div id="knob"></div></div></div>
 <div id="btns"><button id="bThru">KROZ</button><button id="bLob">LOB</button><button id="bSprint">SPRINT</button><button id="bSwitch" hidden>IGRAČ</button><button id="bPass">PAS</button><button id="bShoot">ŠUT</button></div>
-<div id="help">Kretanje <b>strelice</b> · Sprint <b>Shift</b><br>S loptom: pas <b>S</b> · kroz pas <b>W</b> · lob/centaršut <b>A</b> · šut <b>D</b> (drži za jačinu, kratko = plasirano)<br>Bez lopte: traži loptu / start <b>S</b> · klizeći <b>D</b><br>Lopta u zraku blizu tebe: <b>D</b> glava/volej na gol · <b>S</b> glavom dodaj · kamera <b>C</b><span id="hSw" hidden><br>Promjena igrača <b>Q</b></span></div>
+<div id="help">Kretanje <b>strelice</b> · Sprint <b>E</b><br>S loptom: pas <b>X</b> · kroz pas <b>W</b> · lob/centaršut <b>A</b> · šut <b>D</b> (drži za jačinu, kratko = plasirano)<br>Bez lopte: traži loptu / start <b>X</b> · klizeći <b>D</b><br>Lopta u zraku blizu tebe: <b>D</b> glava/volej na gol · <b>X</b> glavom dodaj · kamera <b>C</b><span id="hSw" hidden><br>Promjena igrača <b>Q</b></span></div>
 
 <div class="ov" id="menu" hidden><div class="box">
  <h1>Utakmica 3D</h1>
@@ -127,7 +127,7 @@ canvas{display:block}
 <div class="ov" id="modeov" hidden><div class="box">
  <h1>Kako igraš?</h1><p>Izaberi prije početka utakmice.</p>
  <button class="go mbt" data-v="0">Solo<small>Upravljaš samo svojim igračem, saigrači igraju sami</small></button>
- <button class="go mbt" data-v="1">Timski<small>Upravljaš cijelom ekipom: kad dodaš loptu, preuzimaš igrača kojem si dodao; dugmetom IGRAČ (tipka Q) prelaziš na igrača najbližeg lopti</small></button>
+ <button class="go mbt" data-v="1">Timski<small>Upravljaš cijelom ekipom: kad dodaš loptu, preuzimaš igrača kojem si dodao; dugmetom IGRAČ (tipka Q) prelaziš na igrača označenog plavim prstenom (najbliži lopti; ako držiš smjer, bira u tom smjeru)</small></button>
 </div></div>
 <div class="ov" id="end" hidden><div class="box">
  <h1 id="eT">Kraj</h1><p id="eS"></p>
@@ -312,6 +312,7 @@ const ballShadow=new T3.Mesh(new T3.PlaneGeometry(.6,.6),new T3.MeshBasicMateria
 const ringMat=c=>new T3.MeshBasicMaterial({color:c,transparent:true,opacity:.9,depthWrite:false,toneMapped:false});
 const meRing=new T3.Mesh(new T3.RingGeometry(.5,.7,36),ringMat(0xffd23f));meRing.rotation.x=-Math.PI/2;scene.add(meRing);
 const meArrow=new T3.Mesh(new T3.ConeGeometry(.2,.4,4),new T3.MeshBasicMaterial({color:0xffd23f,toneMapped:false}));meArrow.rotation.x=Math.PI;scene.add(meArrow);
+const swRing=new T3.Mesh(new T3.RingGeometry(.62,.92,36),ringMat(0x5cc8ff));swRing.rotation.x=-Math.PI/2;swRing.visible=false;scene.add(swRing);
 const opRing=new T3.Mesh(new T3.RingGeometry(.5,.7,36),ringMat(0xff5d50));opRing.rotation.x=-Math.PI/2;opRing.visible=false;scene.add(opRing);
 const tgtRing=new T3.Mesh(new T3.RingGeometry(.5,.62,32),ringMat(0xffffff));tgtRing.rotation.x=-Math.PI/2;scene.add(tgtRing);
 const tkRing=new T3.Mesh(new T3.RingGeometry(.6,.8,32),ringMat(0xff4a3d));tkRing.rotation.x=-Math.PI/2;scene.add(tkRing);
@@ -331,13 +332,19 @@ function pmsg(p,t,sub,dur,isCom){const o=msgTo;msgTo=MPC&&!GUEST&&p===HUM[1]?2:1
 const teamOn=()=>MPC?!!MPC.team:!!cfg.team;
 function switchTo(hi,p){const o=HUM[hi];if(!o||!p||o===p||p.team!==o.team||p.role==='GK')return false;
  o.hum=false;o.act=null;o.call=0;o.inp=null;o.spr=false;
- if(p.sta==null)p.sta=1;p.hum=true;p.chg=-1;p.ck='shot';p.act=null;p.call=0;p.touchT=time;HUM[hi]=p;
+ if(p.sta==null)p.sta=1;p.hum=true;p.chg=-1;p.ck='shot';p.act=null;p.call=0;p.touchT=time;p.swT=time+.4;HUM[hi]=p;
  if(o.isMe){o.isMe=false;p.isMe=true;me=p;charge=-1;$('#pow').style.display='none'}
  return true}
-function switchPick(hi){const h=HUM[hi];if(!h)return null;const pa=ball.pass;
- const bo=ball.owner;if(bo&&bo.team===h.team&&bo!==h&&bo.role!=='GK')return bo;
- if(pa&&pa.to&&pa.to.team===h.team&&pa.to!==h&&pa.to.role!=='GK')return pa.to;
- let best=null,bd=1e9;for(const m of teams[h.team].players){if(m===h||m.role==='GK')continue;const d=Math.hypot(m.x+m.vx*.3-ball.x,m.z+m.vz*.3-ball.z);if(d<bd){bd=d;best=m}}return best}
+function switchPick(hi){const h=HUM[hi];if(!h)return null;const T=teams[h.team],d=T.dir,bo=ball.owner,pa=ball.pass;
+ if(bo&&bo.team===h.team&&bo!==h&&bo.role!=='GK')return bo;
+ if(pa&&pa.to&&pa.to.team===h.team&&pa.from.team===h.team&&pa.to!==h&&pa.to.role!=='GK')return pa.to;
+ const bx=ball.x+ball.vx*.4,bz=ball.z+ball.vz*.4,brani=!!bo&&bo.team!==h.team;
+ const inp=h===me&&!REMODE?inputDir():(MPC&&!GUEST&&hi===1?{x:REMI.x,z:REMI.z,m:REMI.m}:{x:0,z:0,m:0});
+ let best=null,bs=1e9;for(const m of T.players){if(m===h||m.role==='GK')continue;
+  let s=Math.hypot(m.x+m.vx*.3-bx,m.z+m.vz*.3-bz);
+  if(brani){const ispred=(m.x-bx)*d;if(ispred>1.5)s+=Math.min(12,ispred*.7)}
+  if(inp.m>.4){const rx=m.x-h.x,rz=m.z-h.z,rd=Math.hypot(rx,rz)||1,c=(rx*inp.x+rz*inp.z)/rd;s+=c>.55?-5:c<0?8:0}
+  if(s<bs){bs=s;best=m}}return best}
 function doSwitch(hi){if(!teamOn()||cfg.auto||phase==='end'||phase==='menu')return;const h=HUM[hi];if(!h||ball.owner===h)return;if(phase==='set'&&sp&&sp.taker===h)return;switchTo(hi,switchPick(hi))}
 function pressSwitch(){if(!teamOn())return;if(GUEST){gev('w');return}doSwitch(0)}
 function seeded(s,fn){const o=Math.random;let a=s>>>0;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};try{return fn()}finally{Math.random=o}}
@@ -399,7 +406,7 @@ let woodT=0;
 function woodwork(b){const ax=Math.abs(b.x);if(ax<HL-1||ax>HL+1)return;const gx=Math.sign(b.x)*HL,r=BR+.06;let hit='';
  for(const pz of [-GW/2,GW/2]){if(b.y>GH)continue;const nx=b.x-gx,nz=b.z-pz,dd=Math.hypot(nx,nz);if(dd<r&&dd>0){const ux=nx/dd,uz=nz/dd,vn=b.vx*ux+b.vz*uz;if(vn<0){b.vx-=1.7*vn*ux;b.vz-=1.7*vn*uz;b.x=gx+ux*r;b.z=pz+uz*r;hit='Stativa!'}}}
  if(Math.abs(b.z)<GW/2+.05){const nx=b.x-gx,ny=b.y-GH,dd=Math.hypot(nx,ny);if(dd<r&&dd>0){const ux=nx/dd,uy=ny/dd,vn=b.vx*ux+b.vy*uy;if(vn<0){b.vx-=1.7*vn*ux;b.vy-=1.7*vn*uy;b.x=gx+ux*r;b.y=GH+uy*r;hit='Prečka!'}}}
- if(hit&&b===ball&&woodT<=0){msg(hit,'',1);com(hit+' Lopta se odbila od okvira gola.');woodT=1;EV.wood++;if(ball.shot)ball.shot.wood=true}}
+ if(hit&&b===ball&&woodT<=0){msg(hit,'',1);com(hit+' Lopta se odbila od okvira gola.');woodT=1;EV.wood++;if(ball.shot){ball.shot.wood=true;if(!ball.shot.resolved){planSave(true);if(!ball.shot.onT)ball.shot.resolved=true}}}}
 function netCol(b){if(Math.abs(b.x)<HL||Math.abs(b.z)>GW/2+.1||b.y>GH+.1)return;if(b!==ball||!(phase==='goal'||Math.abs(b.x)>HL+BR))return;const s=Math.sign(b.x),bx=HL+2-BR;
  if(Math.abs(b.x)>bx){b.x=s*bx;b.vx*=-.12;b.vz*=.5}if(Math.abs(b.z)>GW/2-BR){b.z=Math.sign(b.z)*(GW/2-BR);b.vz*=-.2}if(b.y>GH-BR){b.y=GH-BR;b.vy*=-.2}}
 const path=[];for(let i=0;i<30;i++)path.push({x:0,y:0,z:0,t:0});
@@ -446,27 +453,27 @@ function aiShootParams(p,o={}){
  const d=teams[p.team].dir,gk=keeper(1-p.team),dist=Math.hypot(d*HL-ball.x,ball.z),press=nearOpp(p).d;
  const side=Math.abs(gk.z)>.4?-Math.sign(gk.z):pick([-1,1]);
  let tz=side*R(2.2,3.5),ty=R(.25,2),speed=cl(19+(p.attr.sho-50)*.15+R(0,5)-(dist<9?3:0),16,31);
- const e=(1-p.attr.sho/150)*(2.4+dist*.14)*(press<1.5?1.35:1)*(o.mul||1);
+ const e=(1-p.attr.sho/150)*(2.9+dist*.17)*(press<1.5?1.35:1)*(o.mul||1);
  tz+=gs()*e;ty=Math.max(.12,ty+gs()*e*.8+(speed>27?R(0,.6):0));
  const curl=dist<24&&Math.random()<.28;
  return {tz,ty,speed:curl?speed*.85:speed,curl};
 }
 function aiShoot(p){const s=aiShootParams(p);if(s.curl){const dir=Math.sign((s.tz-ball.z)*teams[p.team].dir)||1;shootAt(p,s.tz,s.ty,s.speed,{spin:-dir*teams[p.team].dir*R(2.5,4.2)})}else shootAt(p,s.tz,s.ty,s.speed);if(!p.isMe)com(`${p.ln} šutira!`)}
 /* golman: plan odbrane u trenutku šuta */
-function planSave(){
+function planSave(re){
  const sh=ball.shot,gk=sh.gk,gs_=-teams[gk.team].dir,goalX=gs_*HL;
  const gc=predictCross(goalX,gs_,3);sh.onT=!!gc&&Math.abs(gc.z)<GW/2+BR&&gc.y<GH+BR;
- if(sh.onT){TS[sh.by.team].ont++;st_(sh.by,'ont')}
+ if(sh.onT&&!re){TS[sh.by.team].ont++;st_(sh.by,'ont')}
  const pc=predictCross(gk.x,gs_,3);
  if(!pc||!sh.onT){sh.plan={save:false,t:pc?pc.t:1,z:pc?pc.z:gk.z,y:pc?pc.y:1,dive:false,react:.25};return}
  const skill=cl((gk.attr.gk-50)/45,0,1.1),speed=Math.hypot(ball.vx,ball.vz),react=sh.pen?0:.24-skill*.1;
- const dz=pc.z-gk.z,lat=Math.abs(dz),avail=pc.t-react;
- const reach=avail>0?Math.min(3.1,.9+avail*5.6)*(.88+skill*.25):.7;
+ const over=pc.y>2.7&&!!gc,dz=(over?gc.z:pc.z)-gk.z,lat=over?Math.hypot(dz,Math.abs(gk.x-goalX)*1.3):Math.abs(dz),avail=(over?gc.t:pc.t)-react;
+ const reach=avail>0?Math.min(3.8,1+avail*6.4)*(.9+skill*.25):.8;
  let ps;
  if(sh.pen){const right=sh.guess===Math.sign(pc.z)||(Math.abs(pc.z)<1&&sh.guess===0);ps=right?cl(.62-Math.max(0,Math.abs(pc.z)-2.2)*.25-(pc.y>1.8?.2:0),.1,.7):Math.abs(pc.z)<.9?.35:.02}
- else if(lat>reach)ps=.03;
- else ps=cl(.97-(lat/reach)*.55-Math.max(0,speed-19)*.028-(pc.y>1.8&&lat>1.4?.12:0)-(pc.y<.5&&lat>1.6?.06:0)+(skill-.5)*.3-(ball.spin?.08:0)+(sh.header?.05:0),.04,.96);
- const save=Math.random()<ps;(EV.log||(EV.log=[])).push({d:+Math.hypot(ball.x+gs_*0-goalX,ball.z).toFixed(1),lat:+lat.toFixed(2),t:+pc.t.toFixed(2),ps:+ps.toFixed(2),save,gkx:+Math.abs(gk.x-goalX).toFixed(1),y:+pc.y.toFixed(1),z:+pc.z.toFixed(1)});
+ else if(lat>reach)ps=cl(.42-(lat-reach)*.5-Math.max(0,speed-20)*.025,.03,.42);
+ else ps=cl(.98-(lat/reach)*.48-Math.max(0,speed-21)*.026-(pc.y>1.8&&lat>1.4?.12:0)-(pc.y<.5&&lat>1.6?.06:0)+(skill-.5)*.3-(ball.spin?.08:0)+(sh.header?.05:0),.04,.96);
+ if(re&&gk.dive>0)ps*=.3;const save=Math.random()<ps;(EV.log||(EV.log=[])).push({d:+Math.hypot(ball.x+gs_*0-goalX,ball.z).toFixed(1),lat:+lat.toFixed(2),t:+pc.t.toFixed(2),ps:+ps.toFixed(2),save,gkx:+Math.abs(gk.x-goalX).toFixed(1),y:+pc.y.toFixed(1),z:+pc.z.toFixed(1)});
  sh.plan={save,t:pc.t,z:save?pc.z:sh.pen?(sh.guess||0)*2.4:gk.z+dz*R(.55,.85),y:pc.y,dive:sh.pen?sh.guess!==0:lat>1.1,react,catch:save&&speed<22&&lat<1.3&&pc.y<2&&Math.random()<.65};
 }
 
@@ -561,7 +568,7 @@ function execSet(choice,hdir){
   const dec=decide(k,true);execDecision(k,dec);return}
 }
 function updSpBox(){const b=$('#spb');if(!(sp&&sp.human)){b.hidden=true;return}
- const t={throw:['Aut','S ubaci saigraču (strelice biraju kome)'],corner:['Korner','A centaršut · S kratko'],free:sp.direct?['Slobodan udarac','D šut (strelice = strana) · S pas · A ubacivanje']:['Slobodan udarac','S pas · A dugi pas'],pen:['Penal','Strelicama biraj stranu, drži D za jačinu'],goalkick:['Gol-aut',''],kickoff:['Početni udarac','S pas']}[sp.type];
+ const t={throw:['Aut','S ubaci saigraču (strelice biraju kome)'],corner:['Korner','A centaršut · X kratko'],free:sp.direct?['Slobodan udarac','D šut (strelice = strana) · X pas · A ubacivanje']:['Slobodan udarac','X pas · A dugi pas'],pen:['Penal','Strelicama biraj stranu, drži D za jačinu'],goalkick:['Gol-aut',''],kickoff:['Početni udarac','X pas']}[sp.type];
  b.innerHTML=`<b>${t[0]}</b>${t[1]}`;b.hidden=false}
 
 /* =========================== AI POMOĆNE =========================== */
@@ -688,7 +695,7 @@ function gkMove(p,dt){
  const lb=ball.x*d,bd=Math.hypot(ball.x-gx,ball.z),depth=cl(1+Math.max(0,38-bd)*.07,1,3.6)*(bd<10?.7:1);
  const k=depth/Math.max(bd,depth+.5);const tz=cl(ball.z*k,-GW/2+.4,GW/2-.4);
  const tx=gx+d*cl(Math.abs(ball.x-gx)*k,.5,4);
- if(lb>0)return seek(p,gx+d*(6+lb*.18),ball.z*.12,3);
+ if(lb>0)return seek(p,gx+d*(4+lb*.09),ball.z*.12,3);
  return seek(p,tx,tz,5);
 }
 function gkDistribute(p){
@@ -835,7 +842,7 @@ function resolveShot(){
  sh.resolved=true;const pl=sh.plan;if(!pl||!pl.save){if(sh.onT)com(sh.by.isMe?'Golman ne stiže!':'');return}
  TS[gk.team].sav++;EV.saves++;
  if(pl.catch){gain(gk);msg('Odbrana!','',.9);com(`${gk.ln} sigurno hvata loptu.`);return}
- const d=teams[gk.team].dir,tip=Math.random()<.4;ball.vx=tip?-d*R(2,5):d*R(3,8)*(Math.random()<.3?.4:1);ball.vz=(Math.sign(ball.z-gk.z)||1)*R(3,9);ball.vy=R(1,4.5);ball.lastTouch=gk.team;ball.lastPlayer=gk;ball.pass=null;ball.kind='loose';
+ const d=teams[gk.team].dir,sg=Math.sign(ball.z-gk.z)||Math.sign(ball.z)||1,dl=Math.abs(ball.x+d*HL);let tip=Math.random()<.4;if(tip){const vx=R(2,4),t=Math.max(.06,dl/vx),need=(sg*(GW/2+1.4)-ball.z)/t+sg*R(.5,2);if(Math.abs(need)>15)tip=false;else{ball.vx=-d*vx;ball.vz=need;ball.vy=R(1.5,4)}}if(!tip){ball.vx=d*R(4,9)*(Math.random()<.3?.5:1);ball.vz=sg*R(3,8);ball.vy=R(1,4.5)}ball.lastTouch=gk.team;ball.lastPlayer=gk;ball.pass=null;ball.kind='loose';
  msg('Odbrana!','',.9);com(`${gk.ln} brani i odbija loptu!`);
 }
 
@@ -852,7 +859,7 @@ function update(dt){
  computeCtx();
  for(const h of HUM){if(!h)continue;let inp={x:0,z:0,m:0},spr=false;
   if(isHuman(h)){
-   if(h===me){inp=inputDir();if(cfg.bot)inp=botInput(dt);spr=!!(btn.sprint||keys.ShiftLeft||keys.ShiftRight||autoSpr())}
+   if(h===me){inp=inputDir();if(cfg.bot)inp=botInput(dt);spr=!!(btn.sprint||keys.KeyE||keys.ShiftLeft||keys.ShiftRight||autoSpr())}
    else{inp={x:REMI.x,z:REMI.z,m:REMI.m};spr=!!REMI.s}
    spr=spr&&h.sta>.05&&inp.m>.2;h.sta=cl(h.sta+(spr?-.16:.07)*dt,0,1);
    if(h.act){h.act.t-=dt;if(h.act.t<=0||ball.owner)h.act=null;else if(h.jump<=0&&ball.y>1.15&&Math.hypot(ball.x-h.x,ball.z-h.z)<2.3)h.jump=.5}
@@ -860,14 +867,14 @@ function update(dt){
   }
   h.inp=inp;h.spr=spr}
  stamina=me.sta;
- if(isHuman(me)&&phase==='play'&&ball.owner&&ball.owner.team===me.team&&ball.owner!==me&&time-me.touchT>12&&time-hintT>25){hintT=time;pmsg(me,touch?'Dodirni TRAŽI da ti saigrač doda loptu':'Pritisni S da ti saigrač doda loptu','',0,true)}
+ if(isHuman(me)&&phase==='play'&&ball.owner&&ball.owner.team===me.team&&ball.owner!==me&&time-me.touchT>12&&time-hintT>25){hintT=time;pmsg(me,touch?'Dodirni TRAŽI da ti saigrač doda loptu':'Pritisni X da ti saigrač doda loptu','',0,true)}
  for(const p of all){
   let w;
   if(p.slide>0){p.slide-=dt;const k=Math.max(.2,p.slide/.55);w=[p.sdx*9*k,p.sdz*9*k];slideContact(p);if(p.slide<=0)p.stun=.5}
   else if(p.dive>0){const pr=1-p.dive/1.1;w=[0,pr<.45?p.diveDir*Math.min(8,Math.abs(p.diveTo-p.z)/Math.max(.08,p.diveT)):0];if(pr<.45){p.z+=w[1]*dt;w=[0,0]}}
   else if(phase==='goal')w=celebrate(p);
   else if(phase==='half')w=[0,0];
-  else if(isHuman(p)){if(phase==='set'&&sp&&sp.taker===p){const t=takerSpot();w=seek(p,t.x,t.z,p.spd*.9)}else{const inp=p.inp||{x:0,z:0,m:0},s=p.spd*(p.spr?1:.74)*(p.stun>0?.35:1)*(ball.owner===p?.92:1);w=[inp.x*s,inp.z*s];const rc=asP(p,recvPt);if(rc){const dx=rc.x-p.x,dz=rc.z-p.z,dm=Math.hypot(dx,dz);const against=inp.m>.5&&(inp.x*dx+inp.z*dz)/(dm||1)<-.2;if(!against&&dm>.3){const v=Math.min(p.spd*.95,dm*3);w=[dx/dm*v,dz/dm*v]}}}}
+  else if(isHuman(p)){if(phase==='set'&&sp&&sp.taker===p){const t=takerSpot();w=seek(p,t.x,t.z,p.spd*.9)}else{const inp=p.inp||{x:0,z:0,m:0},s=p.spd*(p.spr?1:.74)*(p.stun>0?.35:1)*(ball.owner===p?.92:1);w=[inp.x*s,inp.z*s];if(p.swT>time&&inp.m<.2)w=[p.vx*.9,p.vz*.9];const rc=asP(p,recvPt);if(rc){const dx=rc.x-p.x,dz=rc.z-p.z,dm=Math.hypot(dx,dz);const against=inp.m>.5&&(inp.x*dx+inp.z*dz)/(dm||1)<-.2;if(!against&&dm>.3){const v=Math.min(p.spd*.95,dm*3);w=[dx/dm*v,dz/dm*v]}}}}
   else if(phase==='set')w=setTarget(p);
   else w=ai(p,dt);
   if(p.stun>0&&p.slide<=0&&!isHuman(p)){w[0]*=.3;w[1]*=.3}
@@ -938,7 +945,7 @@ function checkClock(){
 /* =========================== UNOS =========================== */
 const keys={};let joy={x:0,z:0},btn={sprint:false},stamina=1,charge=-1,ck='shot';
 addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.repeat)return;keys[e.code]=true;
- if(e.code==='KeyD'){e.preventDefault();pressShoot()}if(e.code==='KeyS'){e.preventDefault();pressPass('ground')}if(e.code==='KeyW'){e.preventDefault();pressPass('through')}if(e.code==='KeyA'){e.preventDefault();pressLob()}
+ if(e.code==='KeyD'){e.preventDefault();pressShoot()}if(e.code==='KeyX'){e.preventDefault();pressPass('ground')}if(e.code==='KeyW'){e.preventDefault();pressPass('through')}if(e.code==='KeyA'){e.preventDefault();pressLob()}
  if(e.code==='KeyQ'){e.preventDefault();pressSwitch()}if(e.code==='KeyC')toggleCam();if(e.code==='KeyP'||e.code==='Escape')togglePause()});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyD')releaseShoot();if(e.code==='KeyA'&&(ck==='lob'||GUEST))releaseShoot()});
 let touch=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0||'ontouchstart' in window;
@@ -1068,6 +1075,7 @@ function animate(dt){
  tgtRing.visible=!!tg&&tg!==me;if(tgtRing.visible){const s=1.2+Math.sin(time*8)*.1;tgtRing.scale.set(s,s,1);tgtRing.position.set(tg.x,.05,tg.z)}
  const o=ball.owner,tk=o&&o.team!==me.team&&Math.hypot(ball.x-me.x,ball.z-me.z)<2.2&&phase==='play';tkRing.visible=!!tk;
  if(tk){tkRing.position.set(o.x,.05,o.z);const s=1+Math.sin(time*10)*.12;tkRing.scale.set(s,s,1);tkRing.material.opacity=me.tackleCd>0||me.stun>0?.3:.95}
+ {const c=teamOn()&&!cfg.auto&&(phase==='play'||phase==='set')&&ball.owner!==me?switchPick(GUEST?1:0):null;swRing.visible=!!c;if(c)swRing.position.set(c.x,.045,c.z)}
  if(MPC){const o2=HUM[GUEST?0:1];if(o2){opRing.visible=true;opRing.position.set(o2.x,.04,o2.z)}}
  let showPos=false;if(phase==='play'&&ball.owner!==me&&!cfg.auto&&!GUEST){const st=shapeTarget(me);if(Math.hypot(st.x-me.x,st.z-me.z)>7){showPos=true;posRing.position.set(st.x,.04,st.z)}}posRing.visible=showPos;
  aimM.visible=charge>=0&&(ck==='shot'||ck==='setshot');if(aimM.visible){const a=aimZ(rawDir()),d=teams[me.team].dir;aimM.position.set(d*HL-d*.05,1.2,a==null?0:a)}
@@ -1196,7 +1204,7 @@ function guestStep(dt){
 function netTick(now){
  if(GUEST){
   if(!gotSnap&&now-lastSnapT>1000){lastSnapT=now;msg('Čekam domaćina…','',1.2)}
-  if(now-lastInpT>40&&phase!=='menu'){lastInpT=now;const i=inputDir();const spr=!!(btn.sprint||keys.ShiftLeft||keys.ShiftRight||autoSpr());
+  if(now-lastInpT>40&&phase!=='menu'){lastInpT=now;const i=inputDir();const spr=!!(btn.sprint||keys.KeyE||keys.ShiftLeft||keys.ShiftRight||autoSpr());
    parent.postMessage({type:'m3d-inp',d:JSON.stringify({i:[q2(i.x),q2(i.z),q2(i.m),spr?1:0],e:evq})},'*')}
  }else{
   if(!remOK&&phase!=='menu'&&now-lastInpT>1500){lastInpT=now;msg('Čekam protivnika…','',1.6)}
