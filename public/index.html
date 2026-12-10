@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b2a1a">
+  <title>Fudbalska karijera</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fk.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Zamjena za apex.server.process: isti parametri (x01..x04, p_clob_01) idu na /api ovog servera.
+(function () {
+  var ST = 'fk-mp-st', zadnjaPrijava = null;
+  function post(p) {
+    return fetch('api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p), cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('Server: ' + r.status); return r.json(); });
+  }
+  function saStat(p) {
+    // Elo i statistika se pamte i u browseru, da prezive restart besplatnog servera
+    try { var d = JSON.parse(p.p_clob_01 || '{}'), st = JSON.parse(localStorage.getItem(ST) || 'null');
+      if (st) d.st = st; return Object.assign({}, p, { p_clob_01: JSON.stringify(d) }); } catch (e) { return p; }
+  }
+  function zovi(p) {
+    if (p.x01 === 'prijava') {
+      p = saStat(p);
+      try { var d = JSON.parse(p.p_clob_01); if (!d.k && zadnjaPrijava) { var s = JSON.parse(zadnjaPrijava.p_clob_01); if (s.k) d.k = s.k; }
+        zadnjaPrijava = Object.assign({}, p, { p_clob_01: JSON.stringify(d) }); } catch (e) { zadnjaPrijava = p; }
+    }
+    return post(p).then(function (r) {
+      // server restartovan i zaboravio igraca: prijavi ponovo pa ponovi zahtjev
+      if (r && r.err && /Nepoznat igra/.test(r.err) && zadnjaPrijava && p.x01 !== 'prijava')
+        return post(saStat(zadnjaPrijava)).then(function () { return post(p); });
+      return r;
+    }).then(function (r) {
+      if (p.x01 === 'lobi' && r && r.ja) try { localStorage.setItem(ST, JSON.stringify(r.ja)); } catch (e) {}
+      return r;
+    });
+  }
+  window.apex = { server: { process: function (name, data) {
+    var pr = zovi(data || {});
+    return { then: function (ok, bad) {
+      return pr.then(ok, function (e) { if (bad) return bad(null, 'error', e && e.message === 'Failed to fetch' ? 'Nema veze sa serverom.' : (e && e.message)); });
+    } };
+  } } };
+})();
+</script>
+<script src="fk.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-// Relej za online utakmice "Fudbalska karijera" (APEX aplikacija 130). Cisti Node, bez npm paketa.
-// Domacin (strana 1) salje stanje igre, gost (strana 2) salje ulaz; server samo prosljedjuje.
-// Lobi, Elo i rezultati ostaju u APEX bazi (paket FK_MP); soba = id utakmice + tajni kljuc iz FK_MEC.
+// Server igre "Fudbalska karijera". Cisti Node, bez npm paketa.
+//  - servira igru (public/) i API igre (/api, port PL/SQL paketa FK_MP, vidi igra.js) - radi bez APEX-a
+//  - relej za online utakmice: domacin (strana 1) salje stanje igre, gost (strana 2) salje ulaz.
+//    Soba = id utakmice + tajni kljuc (iz igra.js ili, za APEX aplikaciju 130, iz tabele FK_MEC).
 //
 // Klijent:  wss://<host>/?duel=<id>&k=<kljuc>&s=<1|2>
 // Od klijenta: "d<json>" podaci za protivnika, "k" kraj utakmice, "p<t>" ping
@@ -83,11 +84,52 @@ class Conn {
   }
 }
 
-// ------------------------------------------------------------ HTTP (health / budjenje servera)
+// ------------------------------------------------------------ HTTP: igra, API, health
+const igra = require('./igra');
+const path = require('path');
+const fs = require('fs');
+const PUB = path.join(__dirname, 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+               '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const statika = new Map();
+for (const f of fs.readdirSync(PUB)) {
+  const b = fs.readFileSync(path.join(PUB, f));
+  statika.set('/' + f, { b, gz: require('zlib').gzipSync(b), type: MIME[path.extname(f)] || 'application/octet-stream',
+                         etag: '"' + crypto.createHash('md5').update(b).digest('hex') + '"' });
+}
+function relejUrl(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0] === 'https' ? 'wss' : 'ws';
+  return proto + '://' + req.headers.host;
+}
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify({ ok: true, sobe: rooms.size, veze: conns.size }));
+  const u = req.url.split('?')[0];
+  if (u === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, sobe: rooms.size, veze: conns.size, igraci: igra.broj() }));
+    return;
+  }
+  if (u === '/api' && req.method === 'POST') {
+    let body = '', n = 0;
+    req.setEncoding('utf8');
+    req.on('data', c => { n += c.length; if (n > 2e6) { res.writeHead(413); res.end(); req.destroy(); } else body += c; });
+    req.on('end', () => {
+      let p = {};
+      try { p = JSON.parse(body); } catch (e) {}
+      const out = igra.api(p || {}, relejUrl(req));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(out);
+    });
+    return;
+  }
+  const f = statika.get(u === '/' ? '/index.html' : u);
+  if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('404'); return; }
+  if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { ETag: f.etag }); res.end(); return; }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, { 'Content-Type': f.type, ETag: f.etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding',
+                       ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+  res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.b);
 });
+process.on('SIGTERM', () => { igra.spremi(); setTimeout(() => process.exit(0), 300); });
 
 server.on('upgrade', (req, sock) => {
   const key = req.headers['sec-websocket-key'];
