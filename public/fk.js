@@ -401,7 +401,7 @@ function mpPaint(){
  if(nov&&!MP.duel&&!MEC&&!busy){
   MP.seenInv.add(nov.id);if(t)t.remove();
   t=document.createElement('div');t.id='mptoast';t.dataset.id=nov.id;
-  t.innerHTML=`<b>${esc(nov.n)}</b> te izaziva na ${nov.tip==='M3D'?'3D utakmicu':nov.tip==='MEC'?'brzu 2D utakmicu':'penal duel'}!<div class="row" style="margin-top:8px"><button class="btn pri" style="font-size:18px;min-height:44px;width:auto;flex:1" data-act="mpda" data-v="${nov.id}">Prihvati</button><button class="btn" data-act="mpne" data-v="${nov.id}">Odbij</button></div>`;
+  t.innerHTML=`<b>${esc(nov.n)}</b> te izaziva na ${nov.tip==='M3D'?'3D utakmicu (solo)':nov.tip==='M3T'?'3D utakmicu (timski)':nov.tip==='MEC'?'brzu 2D utakmicu':'penal duel'}!<div class="row" style="margin-top:8px"><button class="btn pri" style="font-size:18px;min-height:44px;width:auto;flex:1" data-act="mpda" data-v="${nov.id}">Prihvati</button><button class="btn" data-act="mpne" data-v="${nov.id}">Odbij</button></div>`;
   t.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;t.remove();act(b.dataset.act,b.dataset.v)});
   document.body.appendChild(t);
   try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}
@@ -411,16 +411,16 @@ function mpBoxHtml(){
  const L=MP.lobby;
  if(!L)return MP.err?`<p style="color:var(--red);margin:0">${esc(MP.err)}</p>`:'<p class="muted" style="margin:0">Povezivanje sa serverom…</p>';
  let h=MP.err?`<p class="small" style="color:var(--red);margin:0 0 8px">${esc(MP.err)}</p>`:'';
- if(L.duel)h+=`<button class="btn pri" data-act="mpduel" data-v="${L.duel}:${L.duelTip||'DUEL'}" style="margin-bottom:10px">${L.duelTip==='MEC'||L.duelTip==='M3D'?'Nastavi utakmicu u toku':'Nastavi duel u toku'}</button>`;
+ if(L.duel)h+=`<button class="btn pri" data-act="mpduel" data-v="${L.duel}:${L.duelTip||'DUEL'}" style="margin-bottom:10px">${L.duelTip==='MEC'||L.duelTip==='M3D'||L.duelTip==='M3T'?'Nastavi utakmicu u toku':'Nastavi duel u toku'}</button>`;
  const zm=L.zaMene||[];
- if(zm.length)h+=`<h3 style="font-size:19px;margin:4px 0">Izazovi za tebe</h3>`+zm.map(z=>`<div class="offer"><span class="tag y">${z.ovr}</span><div><b>${esc(z.n)}</b><div class="small muted">Elo ${z.elo} · ${z.tip==='M3D'?'te izaziva na 3D utakmicu':z.tip==='MEC'?'te izaziva na brzu 2D utakmicu':'te izaziva na penal duel'}</div></div><div class="row"><button class="btn" data-act="mpda" data-v="${z.id}">Prihvati</button><button class="btn" data-act="mpne" data-v="${z.id}">Odbij</button></div></div>`).join('');
+ if(zm.length)h+=`<h3 style="font-size:19px;margin:4px 0">Izazovi za tebe</h3>`+zm.map(z=>`<div class="offer"><span class="tag y">${z.ovr}</span><div><b>${esc(z.n)}</b><div class="small muted">Elo ${z.elo} · ${z.tip==='M3T'?'te izaziva na 3D utakmicu (timski)':z.tip==='M3D'?'te izaziva na 3D utakmicu':z.tip==='MEC'?'te izaziva na brzu 2D utakmicu':'te izaziva na penal duel'}</div></div><div class="row"><button class="btn" data-act="mpda" data-v="${z.id}">Prihvati</button><button class="btn" data-act="mpne" data-v="${z.id}">Odbij</button></div></div>`).join('');
  const mj=L.moji||[],ceka=new Set(mj.filter(m=>m.st==='CEKA').map(m=>m.za));
  const stat={CEKA:'čeka se odgovor',ODBIJEN:'odbio je izazov',ISTEKAO:'nije odgovorio na vrijeme',OTKAZAN:'izazov otkazan'};
  const mjv=mj.filter(m=>m.st!=='PRIHVACEN');
  if(mjv.length)h+=`<h3 style="font-size:19px;margin:10px 0 4px">Tvoji izazovi</h3>`+mjv.map(m=>`<div class="offer"><span class="tag ${m.st==='CEKA'?'':'r'}">${m.st==='CEKA'?'…':'×'}</span><div><b>${esc(m.n)}</b><div class="small muted">${stat[m.st]||m.st}</div></div>${m.st==='CEKA'?`<button class="btn" data-act="mpotkazi" data-v="${m.id}">Otkaži</button>`:'<span></span>'}</div>`).join('');
  const on=L.online||[];
  h+=`<h3 style="font-size:19px;margin:12px 0 4px">Online sada · ${on.length}</h3>`;
- h+=on.length?on.map(o=>`<div class="offer">${jersey('#ffd23f','#0c3523',o.ovr,40)}<div><b>${esc(o.n)}</b><div class="small muted">${POS[o.pos]?POS[o.pos].n:'Igrač'}${o.klub?' · '+esc(o.klub):''} · Elo ${o.elo}</div></div>${o.zauzet==='D'?'<span class="tag">Igra</span>':ceka.has(o.id)?'<span class="tag">Poslano</span>':`<div style="display:grid;gap:6px"><button class="btn" style="background:var(--acc);color:#1b1a10;border-color:var(--acc)" data-act="mpizazovi" data-v="${o.id}:M3D">Utakmica 3D</button><button class="btn" data-act="mpizazovi" data-v="${o.id}:MEC">Brza 2D</button><button class="btn" data-act="mpizazovi" data-v="${o.id}:DUEL">Penali</button></div>`}</div>`).join(''):'<p class="small muted" style="margin:0">Trenutno nema drugih igrača online. Pošalji prijatelju link ove aplikacije i neka napravi karijeru.</p>';
+ h+=on.length?on.map(o=>`<div class="offer">${jersey('#ffd23f','#0c3523',o.ovr,40)}<div><b>${esc(o.n)}</b><div class="small muted">${POS[o.pos]?POS[o.pos].n:'Igrač'}${o.klub?' · '+esc(o.klub):''} · Elo ${o.elo}</div></div>${o.zauzet==='D'?'<span class="tag">Igra</span>':ceka.has(o.id)?'<span class="tag">Poslano</span>':`<div style="display:grid;gap:6px"><div class="small muted" style="text-align:center">Utakmica 3D</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button class="btn" style="background:var(--acc);color:#1b1a10;border-color:var(--acc)" data-act="mpizazovi" data-v="${o.id}:M3D" title="Upravljaš samo svojim igračem">Solo</button><button class="btn" style="background:var(--acc);color:#1b1a10;border-color:var(--acc)" data-act="mpizazovi" data-v="${o.id}:M3T" title="Upravljaš cijelom ekipom, mijenjaš igrače">Timski</button></div><button class="btn" data-act="mpizazovi" data-v="${o.id}:MEC">Brza 2D</button><button class="btn" data-act="mpizazovi" data-v="${o.id}:DUEL">Penali</button></div>`}</div>`).join(''):'<p class="small muted" style="margin:0">Trenutno nema drugih igrača online. Pošalji prijatelju link ove aplikacije i neka napravi karijeru.</p>';
  const top=L.top||[];
  if(top.length)h+=`<h3 style="font-size:19px;margin:14px 0 4px">Rang lista</h3><div class="scroll"><table><thead><tr><th>#</th><th>Igrač</th><th>OVR</th><th>Elo</th><th>P</th><th>N</th><th>I</th></tr></thead><tbody>${top.map((t,i)=>`<tr class="${t.id===L.me?'me':''}"><td>${i+1}</td><td>${esc(t.n)}${t.klub?`<div class="small muted" style="font-weight:400">${esc(t.klub)}</div>`:''}</td><td>${t.ovr}</td><td>${t.elo}</td><td>${t.p}</td><td>${t.nr}</td><td>${t.i}</td></tr>`).join('')}</tbody></table></div><p class="small muted" style="margin:6px 0 0">P pobjede, N neriješeno, I izgubljeni dueli.</p>`;
  return h;
@@ -455,7 +455,7 @@ async function mpAct(k,v){
  mpTick();
 }
 
-function igraOpen(id,tip){if(tip==='M3D')m3Open(id);else if(tip==='MEC')mecOpen(id);else duelOpen(id)}
+function igraOpen(id,tip){if(tip==='M3D'||tip==='M3T')m3Open(id);else if(tip==='MEC')mecOpen(id);else duelOpen(id)}
 /* --- duel --- */
 function duelOpen(id){
  if(MP.duel&&MP.duel.id===id)return;
@@ -962,7 +962,7 @@ async function m3Open(id){
   if(st.status!=='IGRA'){mecShowEnd(st);return}
   const P=[st.p1,st.p2],pos={ST:'ST',MID:'CM',DEF:'CB'};
   const mp={side:M.side,seed:id*7919+13,n:P.map(p=>String(p.n||'Igrač').slice(0,24)),kit:m3Kit([st.p1.d1,st.p1.d2],[st.p2.d1,st.p2.d2]),r:74,
-   form:['4-4-2','4-4-2'],pos:P.map(p=>pos[p.pos]||'ST'),attr:P.map(p=>{const a=p.a||{};return {pac:a.pac||50,sho:a.sho||50,pas:a.pas||50,ctl:a.dri||50,tck:a.def||50}}),len:6};
+   form:['4-4-2','4-4-2'],pos:P.map(p=>pos[p.pos]||'ST'),attr:P.map(p=>{const a=p.a||{};return {pac:a.pac||50,sho:a.sho||50,pas:a.pas||50,ctl:a.dri||50,tck:a.def||50}}),len:6,team:st.tip==='M3T'};
   const fr=el.querySelector('iframe');M.fr=fr;
   M.onMsg=e=>{if(MEC!==M||e.source!==fr.contentWindow)return;const d=e.data||{};
    if(d.type==='m3d-ready')fr.contentWindow.postMessage({type:'m3d-cfg',cfg:{mp}},'*');

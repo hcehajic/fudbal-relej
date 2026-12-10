@@ -52,6 +52,7 @@ const str = (d, k, max = 200) => (d[k] == null ? null : String(d[k]).slice(0, ma
 const num = (d, k) => { if (d[k] == null || d[k] === '') return null; const v = Number(d[k]); return Number.isFinite(v) ? v : null; };
 const boja = p => (/^#[0-9A-Fa-f]{3,6}$/.test(p || '') ? p : '#888888');
 const nvl = (a, b) => (a == null ? b : a);
+const uzivo = t => t === 'MEC' || t === 'M3D' || t === 'M3T'; // M3T = 3D timski (upravljas cijelom ekipom)
 
 function ja(tok) {
   const g = igraci.get(tok);
@@ -155,7 +156,7 @@ function lobi(tok, relej) {
 function izazovi_(tok, d) {
   const me = ja(tok);
   const za = num(d, 'za');
-  const tip = ['DUEL', 'M3D'].includes(str(d, 'tip', 10)) ? str(d, 'tip', 10) : 'MEC';
+  const tip = ['DUEL', 'M3D', 'M3T'].includes(str(d, 'tip', 10)) ? str(d, 'tip', 10) : 'MEC';
   if (za == null || za === me.id || !poId.has(za)) fail('Neispravan protivnik.');
   const ima = [...izazovi.values()].some(z => z.status === 'CEKA' &&
     ((z.od === me.id && z.za === za) || (z.od === za && z.za === me.id)));
@@ -182,7 +183,7 @@ function odgovor(tok, d) {
     tip: z.tip, runde: new Map(), mec: null,
   };
   dueli.set(id, x);
-  if (z.tip === 'MEC' || z.tip === 'M3D') x.mec = { kljuc: crypto.randomBytes(12).toString('hex').toUpperCase(), stanje: null, ulaz: null, h_t: null, g_t: null };
+  if (uzivo(z.tip)) x.mec = { kljuc: crypto.randomBytes(12).toString('hex').toUpperCase(), stanje: null, ulaz: null, h_t: null, g_t: null };
   else novaRunda(x, 1);
   z.status = 'PRIHVACEN'; z.duel = id;
   for (const o of izazovi.values())
@@ -238,7 +239,7 @@ function rijesi(x) {
 }
 
 function provjeriIstek(x) {
-  if (x.tip === 'MEC' || x.tip === 'M3D' || x.status !== 'IGRA' || sek(x.runda_od) < TIMEOUT) return;
+  if (uzivo(x.tip) || x.status !== 'IGRA' || sek(x.runda_od) < TIMEOUT) return;
   const r = x.runde.get(x.runda);
   if (!r) return;
   if (r.q_nap == null && r.q_odb == null) {
@@ -326,7 +327,7 @@ function mec(tok, id, data) {
 function mecKraj(tok, d, relej) {
   const [x, s] = mojDuel(tok, num(d, 'duel'));
   const g1 = Math.min(99, Math.max(0, nvl(num(d, 'g1'), 0))), g2 = Math.min(99, Math.max(0, nvl(num(d, 'g2'), 0)));
-  if (s === 1 && x.status === 'IGRA' && (x.tip === 'MEC' || x.tip === 'M3D')) {
+  if (s === 1 && x.status === 'IGRA' && uzivo(x.tip)) {
     x.g1 = g1; x.g2 = g2;
     zavrsi(x, g1 > g2 ? 1 : g2 > g1 ? 2 : 0);
   }
