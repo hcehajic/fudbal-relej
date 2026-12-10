@@ -348,6 +348,12 @@ function switchPick(hi){const h=HUM[hi];if(!h)return null;const T=teams[h.team],
   if(s<bs){bs=s;best=m}}return best}
 function doSwitch(hi){if(!teamOn()||cfg.auto||phase==='end'||phase==='menu')return;const h=HUM[hi];if(!h||ball.owner===h)return;if(phase==='set'&&sp&&sp.taker===h)return;switchTo(hi,switchPick(hi))}
 function pressSwitch(){if(!teamOn())return;if(GUEST){gev('w');return}doSwitch(0)}
+function setTaker(team,def){const hi=HUM.findIndex(h=>h&&h.team===team);if(hi<0||cfg.auto||!isHuman(HUM[hi]))return def;
+ if(teamOn()&&def&&def!==HUM[hi])switchTo(hi,def);return HUM[hi]}
+function gkGuess(hi){let i={x:0,z:0,m:0};
+ if(!MPC||(hi===0&&!GUEST)){const o=REMODE;REMODE=false;try{i=inputDir()}finally{REMODE=o}}
+ else if(!GUEST&&hi===1)i={x:REMI.x,z:REMI.z,m:REMI.m};
+ return i.m>.3&&Math.abs(i.z)>.25?Math.sign(i.z):0}
 function seeded(s,fn){const o=Math.random;let a=s>>>0;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};try{return fn()}finally{Math.random=o}}
 const d2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const nm=p=>p.isMe&&!MPC?'Ti':p.ln;
@@ -506,11 +512,13 @@ function startSet(type,team,x,z,opt={}){
   EV.frees++;const gx=d*HL,dist=Math.hypot(gx-x,z);
   sp.direct=dist<29&&Math.abs(z)<22&&x*d>HL-32;
   const shooters=out.slice().sort((a,b)=>b.attr.sho-a.attr.sho);
-  sp.taker=sp.direct?(humOf(team)&&humOf(team).line!=='DEF'?humOf(team):shooters[0]):byDist(out)[0];
+  sp.taker=setTaker(team,sp.direct?shooters[0]:byDist(out)[0]);
   if(sp.direct){const defs=o.players.filter(p=>p.role!=='GK').sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));const n=dist<20?4:3;defs.slice(0,n).forEach((p,i)=>p.wall=i);sp.wallN=n}
  }
- else if(type==='pen'){EV.pens++;const shooters=out.slice().sort((a,b)=>b.attr.sho-a.attr.sho);sp.taker=(me.team===team&&me.line!=='DEF')?me:shooters[0]}
+ else if(type==='pen'){EV.pens++;const shooters=out.slice().sort((a,b)=>b.attr.sho-a.attr.sho);sp.taker=setTaker(team,shooters[0])}
  sp.human=isHuman(sp.taker);
+ if(sp.human&&type==='free'||type==='pen'){const t=takerSpot(),k=sp.taker;if(Math.hypot(k.x-t.x,k.z-t.z)>8){k.x=t.x;k.z=t.z;k.vx=k.vz=0;k.act=null}}
+ sp.hgk=type==='pen'&&!cfg.auto?HUM.findIndex(h=>h&&isHuman(h)&&h.team!==team):-1;
  if(type==='kickoff'){
   all.forEach(p=>{const D=teams[p.team].dir;let lx=Math.min(p.base.x*.92,-1.2),lz=p.base.z;if(p.team===team&&p.line==='FWD'){lx=-.6;lz=p===sp.taker?-.3:6}if(p.team!==team&&lx>-9.6&&Math.abs(lz)<9.5)lx=-9.8;if(p.role==='GK')lx=-HL+1;p.x=lx*D;p.z=lz*D;p.vx=p.vz=0;p.face=D>0?Math.PI/2:-Math.PI/2;p.stun=0;p.dive=0;p.jump=0});
   sp.taker.x=x-d*.5;sp.taker.z=z;
@@ -543,7 +551,7 @@ function setTarget(p){
  if(p.role==='GK')return gkMove(p,0);
  return seekV(p,shapeTarget(p),.7,q=>{if(p.team!==s.team){const md=s.type==='throw'?3:s.type==='goalkick'?0:9.3;const dx=q.x-s.x,dz=q.z-s.z,dd=Math.hypot(dx,dz);if(dd<md){q.x=s.x+dx/(dd||1)*md;q.z=s.z+dz/(dd||1)*md}if(s.type==='goalkick'&&inOwnBox(keeper(s.team),q.x,q.z)){q.x=s.x+teams[s.team].dir*14}}});
 }
-function setReady(){const s=sp,t=takerSpot(),k=s.taker;const minT={throw:1.1,goalkick:1.8,corner:2.4,free:s.direct?3:1.6,pen:2.8,kickoff:1.2}[s.type];return Math.hypot(k.x-t.x,k.z-t.z)<.8&&s.t>minT}
+function setReady(){const s=sp,t=takerSpot(),k=s.taker;const minT={throw:1.1,goalkick:1.8,corner:2.4,free:s.direct?3:1.6,pen:(s.hgk>=0?4:2.8),kickoff:1.2}[s.type];return Math.hypot(k.x-t.x,k.z-t.z)<.8&&s.t>minT}
 function execSet(choice,hdir){
  const s=sp,k=s.taker,T=teams[s.team],d=T.dir;ball.x=s.x;ball.z=s.z;
  phase='play';sp=null;$('#spb').hidden=true;k.face=Math.atan2(d,0);
@@ -559,7 +567,7 @@ function execSet(choice,hdir){
   let tx,tz;if(choice&&choice.pt){tx=choice.pt.x;tz=choice.pt.z}else{const sl=pick([[HL-5.5,Math.sign(s.z)*2.5],[HL-11,0],[HL-7,-Math.sign(s.z)*2.5],[HL-8,0]]);tx=Math.sign(s.x)*sl[0]+R(-1.5,1.5);tz=sl[1]+R(-1.5,1.5)}
   const tgt=nearestTo(T.players,tx,tz);passTo(k,tgt,tx,tz,'cross');ball.offside=null;ball.spin=-Math.sign(s.z)*Math.sign(s.x)*R(1,2.4)*0;return}
  if(s.type==='pen'){
-  const gk=keeper(1-s.team);const guess=pick([-1,-1,1,1,0]);
+  const gk=keeper(1-s.team);const guess=s.hgk>=0?gkGuess(s.hgk):pick([-1,-1,1,1,0]);
   if(choice&&choice.shot){shootAt(k,choice.tz,choice.ty,choice.speed,{pen:true,guess});return}
   const tz=pick([-2.7,-2,-1.2,0,1.2,2,2.7])+gs()*(1-k.attr.sho/120)*1.2,ty=R(.2,1.9)+gs()*.3;shootAt(k,tz,Math.max(.15,ty),R(21,26),{pen:true,guess});return}
  if(s.type==='free'){
@@ -568,7 +576,8 @@ function execSet(choice,hdir){
   if(s.direct&&Math.random()<.75){all.forEach(p=>{if(p.wall>=0)p.jump=.55});const far=s.z>0?-1:1,tz=far*R(2,3.2)+gs()*.5;const sd=-far*d;shootAt(k,tz,R(1.5,2.2),R(18,21.5),{spin:sd*R(2.5,4)});com(`${nm(k)} izvodi slobodan udarac...`);return}
   const dec=decide(k,true);execDecision(k,dec);return}
 }
-function updSpBox(){const b=$('#spb');if(!(sp&&sp.human)){b.hidden=true;return}
+function updSpBox(){const b=$('#spb');if(sp&&sp.type==='pen'&&sp.hgk===(GUEST?1:0)&&sp.taker!==me){b.innerHTML='<b>Braniš penal</b>'+(touch?'Džojstikom drži lijevo ili desno':'Drži strelicu lijevo ili desno')+' (ništa = sredina). Golman se baca u trenutku udarca.';b.hidden=false;return}
+ if(!(sp&&sp.human&&sp.taker===me)){b.hidden=true;return}
  const t={throw:['Aut','S ubaci saigraču (strelice biraju kome)'],corner:['Korner','A centaršut · X kratko'],free:sp.direct?['Slobodan udarac','D šut (strelice = strana) · X pas · A ubacivanje']:['Slobodan udarac','X pas · A dugi pas'],pen:['Penal','Strelicama biraj stranu, drži D za jačinu'],goalkick:['Gol-aut',''],kickoff:['Početni udarac','X pas']}[sp.type];
  b.innerHTML=`<b>${t[0]}</b>${t[1]}`;b.hidden=false}
 
@@ -875,7 +884,7 @@ function update(dt){
   else if(p.dive>0){const pr=1-p.dive/1.1;w=[0,pr<.45?p.diveDir*Math.min(8,Math.abs(p.diveTo-p.z)/Math.max(.08,p.diveT)):0];if(pr<.45){p.z+=w[1]*dt;w=[0,0]}}
   else if(phase==='goal')w=celebrate(p);
   else if(phase==='half')w=[0,0];
-  else if(isHuman(p)){if(phase==='set'&&sp&&sp.taker===p){const t=takerSpot();w=seek(p,t.x,t.z,p.spd*.9)}else{const inp=p.inp||{x:0,z:0,m:0},s=p.spd*(p.spr?1:.74)*(p.stun>0?.35:1)*(ball.owner===p?.92:1);w=[inp.x*s,inp.z*s];if(p.swT>time&&inp.m<.2)w=[p.vx*.9,p.vz*.9];const rc=asP(p,recvPt);if(rc){const dx=rc.x-p.x,dz=rc.z-p.z,dm=Math.hypot(dx,dz);const against=inp.m>.5&&(inp.x*dx+inp.z*dz)/(dm||1)<-.2;if(!against&&dm>.3){const v=Math.min(p.spd*.95,dm*3);w=[dx/dm*v,dz/dm*v]}}}}
+  else if(isHuman(p)&&!(phase==='set'&&sp&&sp.type==='pen'&&sp.hgk>=0&&HUM[sp.hgk]===p)){if(phase==='set'&&sp&&sp.taker===p){const t=takerSpot();w=seek(p,t.x,t.z,p.spd*.9)}else{const inp=p.inp||{x:0,z:0,m:0},s=p.spd*(p.spr?1:.74)*(p.stun>0?.35:1)*(ball.owner===p?.92:1);w=[inp.x*s,inp.z*s];if(p.swT>time&&inp.m<.2)w=[p.vx*.9,p.vz*.9];const rc=asP(p,recvPt);if(rc){const dx=rc.x-p.x,dz=rc.z-p.z,dm=Math.hypot(dx,dz);const against=inp.m>.5&&(inp.x*dx+inp.z*dz)/(dm||1)<-.2;if(!against&&dm>.3){const v=Math.min(p.spd*.95,dm*3);w=[dx/dm*v,dz/dm*v]}}}}
   else if(phase==='set')w=setTarget(p);
   else w=ai(p,dt);
   if(p.stun>0&&p.slide<=0&&!isHuman(p)){w[0]*=.3;w[1]*=.3}
@@ -1045,7 +1054,9 @@ function updateCam(dt,snap){
  let fov=28,kp=2.6,kl=3.2,m=camMode;
  const setCam=phase==='set'&&sp&&sp.human&&sp.taker===me&&(sp.type==='pen'||sp.type==='free'&&sp.direct);
  camNear+=((Math.abs(fx)>HL-24?1:0)-camNear)*Math.min(1,dt*1.2);if(snap)camNear=Math.abs(fx)>HL-24?1:0;
- if(setCam){
+ const gkCam=phase==='set'&&sp&&sp.type==='pen'&&sp.hgk===(GUEST?1:0)&&sp.taker!==me;
+ if(gkCam){const gx=Math.sign(ball.x||1)*HL;camTP.set(gx+Math.sign(gx)*8,3.6,0);camTL.set(ball.x,.9,ball.z);fov=por?66:46;kp=3;kl=3}
+ else if(setCam){
   // iza lopte, pogled na gol
   const gx=d*HL,dx=gx-ball.x,dz=-ball.z,D=Math.hypot(dx,dz)||1,ux=dx/D,uz=dz/D;
   camTP.set(ball.x-ux*7,3.2,ball.z-uz*7);camTL.set(gx,1.2,0);fov=por?62:44;kp=3;kl=3;
@@ -1181,7 +1192,7 @@ function snap(){
  const r=HUM[1],spc=sp?SPT.indexOf(sp.type)+(sp.direct?10:0)+(sp.human&&sp.taker===r?100:0)+(sp.human&&sp.taker===HUM[0]?200:0):-1;
  return [PHS.indexOf(phase),half,q1(clockT),score[0],score[1],teams[0].dir,q2(ball.x),q2(ball.y),q2(ball.z),q1(ball.vx),q1(ball.vy),q1(ball.vz),
   ball.owner?all.indexOf(ball.owner):-1,goalInfo?goalInfo.team:-1,goalInfo&&goalInfo.scorer?all.indexOf(goalInfo.scorer):-1,spc,q2(r.sta),remSeq,
-  ball.shot&&!ball.shot.resolved?all.indexOf(ball.shot.gk):-1,halfLen,NETQ,P,[all.indexOf(HUM[0]),all.indexOf(HUM[1])]];
+  ball.shot&&!ball.shot.resolved?all.indexOf(ball.shot.gk):-1,halfLen,NETQ,P,[all.indexOf(HUM[0]),all.indexOf(HUM[1])],sp&&sp.type==='pen'&&sp.hgk===1?1:0];
 }
 function hostIn(d){
  if(!d||!d.i)return;if(!remOK){remOK=true;msg('Protivnik je spreman!','',1.2)}
@@ -1207,7 +1218,7 @@ function guestSnap(d){
  goalInfo=d[13]>=0?{team:d[13],scorer:d[14]>=0?all[d[14]]:null}:null;
  const spc=d[15];
  if(spc>=0&&spc%100>=0&&Math.floor(spc/100)===(GUEST?1:2)){const ty=SPT[spc%10];if(!sp||sp.type!==ty){sp={type:ty,direct:spc%100>=10,human:true,taker:me,team:me.team};updSpBox()}}
- else if(sp){sp=null;$('#spb').hidden=true}
+ else if(d[23]){if(!sp||sp.hgk!==1){sp={type:'pen',hgk:1,human:false,taker:null,team:1-me.team};updSpBox()}}else if(sp){sp=null;$('#spb').hidden=true}
  me.sta=d[16];stamina=d[16];
  ball.shot=d[18]>=0?{gk:all[d[18]],resolved:false}:null;
  for(const m of d[20]||[]){if(m[0]<=lastQ)continue;lastQ=m[0];if(m[1])com(m[2]);else msg(m[2],m[3],m[4]||1.6)}
