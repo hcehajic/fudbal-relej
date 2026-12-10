@@ -115,9 +115,10 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       let p = {};
       try { p = JSON.parse(body); } catch (e) {}
-      const out = igra.api(p || {}, relejUrl(req));
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(out);
+      igra.api(p || {}, relejUrl(req)).then(out => {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(out);
+      });
     });
     return;
   }
@@ -129,7 +130,7 @@ const server = http.createServer((req, res) => {
                        ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
   res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.b);
 });
-process.on('SIGTERM', () => { igra.spremi(); setTimeout(() => process.exit(0), 300); });
+process.on('SIGTERM', () => { Promise.race([igra.spremi(), new Promise(r => setTimeout(r, 4000))]).finally(() => process.exit(0)); });
 
 server.on('upgrade', (req, sock) => {
   const key = req.headers['sec-websocket-key'];

@@ -120,7 +120,7 @@ const cup=c=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 const NAVI={home:'M3 11 12 3l9 8v10h-6v-6H9v6H3Z',table:'M3 4h18v16H3Z M3 9h18 M3 14h18 M9 4v16',car:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4 3 2-1 4h-4l-1-4Z',own:'M4 20V10l8-6 8 6v10Zm6 0v-6h4v6',ach:'M7 3h10v5a5 5 0 0 1-10 0Zm4 10h2v4h-2Zm-3 5h8v3H8Z',mp:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.3 2.7-6 6-6s6 2.7 6 6Zm12.5 0c0-2-.7-3.7-1.8-5a6 6 0 0 1 9.3 5Z'};
 
 /* --- prikazi --- */
-function header(){const c=my(),p=S.p;return `<header class="top"><div class="card">${jersey(c.c1,c.c2,POS[p.pos].num)}<div class="who"><b>${esc(p.name)}</b><span>${POS[p.pos].n} · ${p.age} god. · ${esc(c.n)}</span></div><div class="ovr"><b>${ovr()}</b><span>OCJENA</span></div></div><div class="chips"><span>Novac <b>${eur(S.money)}</b></span><span>Reputacija <b>${Math.round(p.rep)}</b></span><span>Sezona <b>${S.season}</b></span><span class="en">Energija <i style="--v:${Math.round(p.en)}%"></i><b>${Math.round(p.en)}</b></span></div></header>`}
+function header(){const c=my(),p=S.p;return `<header class="top"><div class="card">${jersey(c.c1,c.c2,POS[p.pos].num)}<div class="who"><b>${esc(p.name)}</b><span>${POS[p.pos].n} · ${p.age} god. · ${esc(c.n)}</span></div><div class="ovr"><b>${ovr()}</b><span>OCJENA</span></div></div><div class="chips"><span>Novac <b>${eur(S.money)}</b></span><span>Reputacija <b>${Math.round(p.rep)}</b></span><span>Sezona <b>${S.season}</b></span><span class="en">Energija <i style="--v:${Math.round(p.en)}%"></i><b>${Math.round(p.en)}</b></span></div><div id="mphdr">${mpHdr()}</div></header>`}
 function navBar(){const tabs=[['home','Sedmica'],['table','Tabela'],['car','Karijera'],['own','Imovina'],['ach','Uspjesi'],['mp','Online']];return `<nav>${tabs.map(([k,n])=>`<button data-act="tab" data-v="${k}" class="${S.tab===k?'on':''}"><svg viewBox="0 0 24 24"><path d="${NAVI[k]}" fill="${k==='table'||k==='car'?'none':'currentColor'}" stroke="currentColor" stroke-width="${k==='table'||k==='car'?1.8:0}"/></svg>${n}${k==='mp'?'<span class="bdg" hidden></span>':''}</button>`).join('')}</nav>`}
 function teamBox(t,sub){return `<div class="team">${jersey(t.c1,t.c2,'',52)}<span>${esc(t.n)}</span><small>${sub}</small></div>`}
 function homeV(){
@@ -163,7 +163,7 @@ function createV(){
  <div class="hero"><div class="pc"><span class="small" style="font-weight:700">Nova karta</span>${jersey('#0c3523','#ffd23f',9,72)}<b id="pvo">53</b><span id="pvp" style="font-weight:700">Napadač</span></div><p class="small muted" style="flex:1">Svaka sedmica: izaberi trening ili odmor, pa odigraj utakmicu. U ključnim trenucima igraš u 3D: povuci prstom od lopte prema cilju. Brz potez je jak udarac, zakrivljen potez daje falš.</p></div>
  <form id="cf"><label class="f">Ime i prezime<input id="nm" maxlength="28" value="Emir Kovač" autocomplete="off"></label><label class="f">Država<select id="ct">${opts}</select></label>
  <div class="f" style="display:grid;gap:6px;margin-bottom:16px"><b style="font-size:15px">Pozicija</b><div class="seg" id="ps">${Object.entries(POS).map(([k,p],i)=>`<button type="button" data-pos="${k}" class="${i===0?'on':''}">${p.n}</button>`).join('')}</div></div>
- <button class="btn pri" type="submit">Započni karijeru</button></form><details style="margin-top:18px"><summary class="muted">Imaš karijeru na drugom uređaju?</summary><div class="row" style="margin-top:8px"><input id="mpkod" placeholder="Kod karijere" autocomplete="off" style="flex:1"><button class="btn" type="button" data-act="mpload">Učitaj</button></div><p id="mpmsg" class="small"></p></details></div>`;
+ <button class="btn pri" type="submit">Započni karijeru</button></form><details style="margin-top:18px"${FK_SA()?' open':''}><summary class="muted">Imaš karijeru na drugom uređaju?</summary>${mpStartLogin()}</details></div>`;
 }
 function retiredV(){const c=S.car;return `<div class="create"><h1>Kraj karijere</h1><p class="muted">${esc(S.p.name)} se oprašta od fudbala sa ${S.p.age} godina.</p><div class="pan"><div class="tiles"><div class="tile"><b>${S.hist.length}</b><span>Sezona</span></div><div class="tile"><b>${c.apps}</b><span>Nastupa</span></div><div class="tile"><b>${c.goals}</b><span>Golova</span></div><div class="tile"><b>${c.assists}</b><span>Asistencija</span></div><div class="tile"><b>${S.nat.caps}</b><span>Za reprezentaciju</span></div><div class="tile"><b>${Object.keys(S.ach).length}</b><span>Dostignuća</span></div></div></div><div class="pan"><h2>Trofeji</h2>${S.troph.length?`<ul class="troph">${S.troph.map(t=>`<li>${cup('#ffd23f')}<span>${esc(t)}</span></li>`).join('')}</ul>`:'<p class="muted">Bez trofeja, ali s mnogo uspomena.</p>'}</div><button class="btn pri" data-act="new">Nova karijera</button></div>`}
 
@@ -377,18 +377,49 @@ function mpProfil(full){
  if(full)o.k=S;
  return o;
 }
+// karijera se cuva u browseru (localStorage); server dobija kopiju samo kad se promijeni, najvise jednom u minuti,
+// i odmah kad se aplikacija zatvori ili sakrije (da je nalog ima na drugom uredjaju)
+function mpSyncNow(){
+ if(!S||!mpOn())return Promise.resolve();
+ clearTimeout(MP.syncT);MP.syncT=null;
+ const p=mpProfil(true),js=JSON.stringify(p);if(js===MP.lastSync)return Promise.resolve();
+ MP.syncAt=Date.now();return api('prijava',p).then(()=>{MP.reg=true;MP.lastSync=js}).catch(e=>console.warn('FK sync',e));
+}
 function mpSync(){
- if(!S||!mpOn())return;
- clearTimeout(MP.syncT);
- MP.syncT=setTimeout(()=>api('prijava',mpProfil(true)).then(()=>{MP.reg=true}).catch(e=>console.warn('FK sync',e)),1200);
+ if(!S||!mpOn()||MP.syncT)return;
+ MP.syncT=setTimeout(mpSyncNow,Math.max(1500,60000-(Date.now()-(MP.syncAt||0))));
+}
+function mpFlush(){
+ if(!S||!mpOn())return;const p=mpProfil(true),js=JSON.stringify(p);if(js===MP.lastSync)return;
+ clearTimeout(MP.syncT);MP.syncT=null;MP.lastSync=js;MP.syncAt=Date.now();
+ if(window.FK_STANDALONE&&navigator.sendBeacon)navigator.sendBeacon('api',JSON.stringify({x01:'prijava',x02:mpTok(),p_clob_01:JSON.stringify(p)}));
+ else api('prijava',p).catch(()=>{});
+}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')mpFlush()});
+addEventListener('pagehide',mpFlush);
+const FK_SA=()=>!!window.FK_STANDALONE;
+// nalog: vidljivo u zaglavlju (ime + odjava)
+function mpHdr(){
+ if(!FK_SA())return '';
+ if(MP.nalog)return `<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;font-size:14px"><span class="muted">Nalog: <b style="color:var(--ink)">${esc(MP.nalog)}</b></span><button class="btn" type="button" data-act="mpodjava" style="min-height:32px;padding:2px 12px;width:auto">Odjava</button></div>`;
+ return `<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;font-size:14px"><span class="muted">Karijera je samo na ovom uređaju</span><button class="btn" type="button" data-act="tab" data-v="mp" style="min-height:32px;padding:2px 12px;width:auto">Prijava / nalog</button></div>`;
+}
+function mpHdrPaint(){const h=document.getElementById('mphdr');if(h){const x=mpHdr();if(h.innerHTML!==x)h.innerHTML=x}}
+function mpNalogForm(start){
+ return `<div style="display:grid;gap:8px;margin-top:8px"><input id="mpime" placeholder="Ime naloga" autocomplete="username" autocapitalize="off" spellcheck="false"><input id="mploz" type="password" placeholder="Lozinka (bar 6 znakova)" autocomplete="${start?'current-password':'new-password'}"><div class="row">${start?'':'<button class="btn pri" type="button" data-act="mpreg">Napravi nalog</button>'}<button class="btn${start?' pri':''}" type="button" data-act="mplogin">Prijavi se</button></div></div><p id="mpmsg" class="small" style="margin:6px 0 0">${esc(MP.msg)}</p>`;
+}
+function mpStartLogin(){
+ if(!FK_SA())return '<div class="row" style="margin-top:8px"><input id="mpkod" placeholder="Kod karijere" autocomplete="off" style="flex:1"><button class="btn" type="button" data-act="mpload">Učitaj</button></div><p id="mpmsg" class="small"></p>';
+ return '<p class="small muted" style="margin:8px 0 0">Prijavi se svojim nalogom i nastavi karijeru.</p>'+mpNalogForm(true);
 }
 function mpTick(){
  clearTimeout(MP.timer);
  if(!S||!mpOn()){if(S&&!mpOn())MP.err='Multiplayer radi samo unutar APEX aplikacije.';MP.timer=setTimeout(mpTick,5000);return}
- const go=async()=>{if(!MP.reg){await api('prijava',mpProfil(false));MP.reg=true}MP.lobby=await api('lobi');MP.err=null;relWake(MP.lobby&&MP.lobby.relej)};
- (busy?Promise.resolve():go()).catch(e=>{MP.err=e.message}).finally(()=>{mpPaint();MP.timer=setTimeout(mpTick,S&&S.tab==='mp'?2500:5000)});
+ const go=async()=>{if(!MP.reg){await api('prijava',mpProfil(false));MP.reg=true}MP.lobby=await api('lobi');MP.err=null;if(FK_SA()&&MP.lobby&&MP.nalog!==(MP.lobby.nalog||null)){MP.nalog=MP.lobby.nalog||null;if(S&&S.tab==='mp')render()}relWake(MP.lobby&&MP.lobby.relej)};
+ (busy?Promise.resolve():go()).catch(e=>{MP.err=e.message}).finally(()=>{mpPaint();MP.timer=setTimeout(mpTick,S&&S.tab==='mp'?2500:10000)});
 }
 function mpPaint(){
+ mpHdrPaint();
  const L=MP.lobby,n=L&&L.zaMene?L.zaMene.length:0;
  const b=document.querySelector('nav [data-v="mp"] .bdg');if(b){b.textContent=n;b.hidden=!n}
  if(L&&L.duel&&!MP.duel&&!MEC&&!busy&&S&&!MP.closed.has(L.duel))igraOpen(L.duel,L.duelTip);
@@ -427,7 +458,7 @@ function mpBoxHtml(){
 }
 function mpV(){
  return `<section class="pan"><h2>Igraj protiv prijatelja</h2><p class="small muted" style="margin:0 0 10px"><b style="color:var(--ink)">Utakmica 3D</b>: prava 3D utakmica 11 na 11 uživo, 2 poluvremena po 3 minute. Ti i prijatelj ste u suprotnim ekipama i svako vodi svog igrača iz karijere, ostale igrače vodi računar. <b style="color:var(--ink)">Brza 2D</b>: kratka utakmica 1 na 1 odozgo, 3 minute. Brzina, šut, dribling i odbrana iz karijere vrijede i ovdje. <b style="color:var(--ink)">Penali</b>: kratki duel tajminga u 6 rundi. Oba igrača moraju u isto vrijeme biti u aplikaciji. Kad te neko izazove, na tabu Online se pojavi crveni broj. Pobjeda donosi novac, reputaciju i Elo bodove.</p><div id="mpbox">${mpBoxHtml()}</div></section>
- <section class="pan"><h2>Prenos karijere na drugi uređaj</h2><p class="small muted" style="margin:0 0 8px">Ovo <b style="color:var(--ink)">nije</b> kod za igru s prijateljem. Prijatelja izazivaš gore, u listi <b style="color:var(--ink)">Online sada</b>. Svaki igrač treba svoju karijeru na svom uređaju. Ovaj kod koristi samo ako svoju karijeru želiš nastaviti na drugom telefonu ili računaru. Ne daj ga nikome: ko unese tvoj kod, postaje ti.</p><details><summary class="small" style="cursor:pointer;font-weight:700">Prikaži moj kod i učitavanje</summary><div class="row" style="margin-top:8px"><code id="mptok" style="flex:1;word-break:break-all;background:var(--bg2);padding:8px 10px;border-radius:8px;user-select:all;-webkit-user-select:all">${mpTok()}</code><button class="btn" type="button" data-act="mpcopy">Kopiraj</button></div><div class="row" style="margin-top:10px"><input id="mpkod" placeholder="Moj kod s drugog uređaja" autocomplete="off" style="flex:1"><button class="btn" type="button" data-act="mpload">Učitaj</button></div><p class="small muted" style="margin:10px 0 4px">Ako je na ovom uređaju greškom učitana tuđa karijera, odjavi uređaj i napravi svoju.</p><button class="btn" type="button" data-act="mpodjava">Odjavi ovaj uređaj</button></details><p id="mpmsg" class="small" style="margin:6px 0 0">${esc(MP.msg)}</p></section>`;
+ ${FK_SA()?`<section class="pan"><h2>Nalog</h2>${MP.nalog?`<p style="margin:0 0 8px">Prijavljen si kao <b>${esc(MP.nalog)}</b>. Karijera se čuva na ovom uređaju, a kopija na serveru, pa je nastavljaš na bilo kojem uređaju prijavom istim imenom i lozinkom.</p><button class="btn" type="button" data-act="mpodjava">Odjavi se s ovog uređaja</button><p id="mpmsg" class="small" style="margin:6px 0 0">${esc(MP.msg)}</p>`:`<p class="small muted" style="margin:0">Napravi nalog da ti se karijera ne izgubi i da je možeš nastaviti na drugom telefonu ili računaru. Ako već imaš nalog, prijavi se (to zamjenjuje karijeru na ovom uređaju).</p>${mpNalogForm(false)}`}</section>`:`<section class="pan"><h2>Prenos karijere na drugi uređaj</h2><p class="small muted" style="margin:0 0 8px">Ovo <b style="color:var(--ink)">nije</b> kod za igru s prijateljem. Prijatelja izazivaš gore, u listi <b style="color:var(--ink)">Online sada</b>. Svaki igrač treba svoju karijeru na svom uređaju. Ovaj kod koristi samo ako svoju karijeru želiš nastaviti na drugom telefonu ili računaru. Ne daj ga nikome: ko unese tvoj kod, postaje ti.</p><details><summary class="small" style="cursor:pointer;font-weight:700">Prikaži moj kod i učitavanje</summary><div class="row" style="margin-top:8px"><code id="mptok" style="flex:1;word-break:break-all;background:var(--bg2);padding:8px 10px;border-radius:8px;user-select:all;-webkit-user-select:all">${mpTok()}</code><button class="btn" type="button" data-act="mpcopy">Kopiraj</button></div><div class="row" style="margin-top:10px"><input id="mpkod" placeholder="Moj kod s drugog uređaja" autocomplete="off" style="flex:1"><button class="btn" type="button" data-act="mpload">Učitaj</button></div><p class="small muted" style="margin:10px 0 4px">Ako je na ovom uređaju greškom učitana tuđa karijera, odjavi uređaj i napravi svoju.</p><button class="btn" type="button" data-act="mpodjava">Odjavi ovaj uređaj</button></details><p id="mpmsg" class="small" style="margin:6px 0 0">${esc(MP.msg)}</p></section>`}`;
 }
 async function mpAct(k,v){
  MP.msg='';
@@ -438,8 +469,21 @@ async function mpAct(k,v){
   else if(k==='mpne')await api('odgovor',{izazov:+v,da:'N'});
   else if(k==='mpduel'){const [id,tip]=String(v).split(':');MP.closed.delete(+id);igraOpen(+id,tip);return}
   else if(k==='mpcopy'){MP.msg=(await mpCopy(mpTok()))?'Kod je kopiran.':'Kopiranje nije uspjelo. Kod je označen, kopiraj ga ručno (Ctrl+C ili dugo pritisni).';const m=$('#mpmsg');if(m)m.textContent=MP.msg;return}
-  else if(k==='mpodjava'){if(!confirm('Odjaviti ovaj uređaj? Karijera s ovog uređaja se briše ovdje (ostaje na serveru pod starim kodom). Zatim praviš novu karijeru sa svojim kodom.'))return;
+  else if(k==='mpodjava'){
+   if(FK_SA()&&MP.nalog){if(!confirm('Odjaviti se? Karijera ostaje sačuvana na tvom nalogu i vraćaš je prijavom.'))return;await mpSyncNow()}
+   else if(!confirm(FK_SA()?'Na ovom uređaju nisi prijavljen nalogom. Odjava briše karijeru s ovog uređaja i ne može se vratiti. Nastaviti?':'Odjaviti ovaj uređaj? Karijera s ovog uređaja se briše ovdje (ostaje na serveru pod starim kodom). Zatim praviš novu karijeru sa svojim kodom.'))return;
    try{localStorage.removeItem(MPK);localStorage.removeItem(KEY)}catch(e){}location.reload();return}
+  else if(k==='mpreg'||k==='mplogin'){
+   const ime=(($('#mpime')||{}).value||'').trim(),lozinka=($('#mploz')||{}).value||'';
+   const say=t=>{MP.msg=t;const m=$('#mpmsg');if(m)m.textContent=t};
+   if(!ime||!lozinka){say('Unesi ime i lozinku.');return}
+   if(k==='mpreg'){say('Pravim nalog…');MP.lastSync=null;await mpSyncNow();const d=await api('registracija',{ime,lozinka});MP.nalog=d.ime;MP.msg='Nalog '+d.ime+' je napravljen. Karijera je sačuvana.';render();return}
+   say('Prijava…');const d=await api('login',{ime,lozinka});
+   if(S&&d.token!==mpTok()&&!confirm('Prijava kao '+d.ime+' zamjenjuje karijeru na ovom uređaju karijerom tog naloga. Nastaviti?')){say('');return}
+   MP.tok=d.token;try{localStorage.setItem(MPK,d.token)}catch(e){}MP.reg=false;MP.lobby=null;MP.nalog=d.ime;MP.lastSync=null;
+   if(d.k&&d.k.v===1){S=d.k;S.confirm=null;S.tab='home';try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}settle()}
+   else{S=null;try{localStorage.removeItem(KEY)}catch(e){}}
+   MP.msg='';render();mpTick();return}
   else if(k==='mpload'){
    const kod=(($('#mpkod')||{}).value||'').trim();if(kod.length<16){MP.msg='Unesi ispravan kod.';const m=$('#mpmsg');if(m)m.textContent=MP.msg;return}
    if(kod===mpTok()){MP.msg='To je već kod ovog uređaja.';const m=$('#mpmsg');if(m)m.textContent=MP.msg;return}
@@ -451,7 +495,7 @@ async function mpAct(k,v){
    settle();render();mpTick();return;
   }
   MP.err=null;
- }catch(e){MP.err=e.message;if(k==='mpload'){MP.msg=e.message;const m=$('#mpmsg');if(m)m.textContent=MP.msg}}
+ }catch(e){if(k==='mpload'||k==='mpreg'||k==='mplogin'){MP.msg=e.message;const m=$('#mpmsg');if(m)m.textContent=MP.msg;return}MP.err=e.message}
  mpTick();
 }
 

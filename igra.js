@@ -1,6 +1,7 @@
 // API igre "Fudbalska karijera" bez APEX-a: port PL/SQL paketa FK_MP u Node.
-// Podaci su u memoriji i periodicno se spremaju u data.json (na Render free disk nije trajan:
-// nakon restarta servera igraci se ponovo prijave sami, a Elo/statistiku klijent cuva i vraca kod prijave).
+// Podaci su u memoriji. Trajno se cuvaju u Upstash Redis (besplatno, REST) ako su postavljene varijable
+// UPSTASH_REDIS_REST_URL i UPSTASH_REDIS_REST_TOKEN; inace samo u data.json (na Render free disk nije trajan).
+// Nalozi (ime + lozinka) vezu karijeru za ime, pa se karijera nastavlja na bilo kojem uredjaju.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -22,24 +23,70 @@ const poId = new Map();     // id -> igrac
 const izazovi = new Map();  // id -> izazov
 const dueli = new Map();    // id -> duel
 
-// ------------------------------------------------------------ trajnost (koliko Render dozvoli)
-function ucitajDisk() {
+// ------------------------------------------------------------ trajnost
+const RURL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), RTOK = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const nalozi = new Map();   // ime (mala slova) -> { ime, salt, hash, token, kreiran }
+const tokNalog = new Map(); // token -> ime
+const prljavi = new Set();  // tokeni igraca za spremanje
+const mark = g => { if (g) prljavi.add(g.token); };
+
+async function redis(cmds) {
+  const r = await fetch(RURL + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + RTOK, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds) });
+  if (!r.ok) throw new Error('redis ' + r.status);
+  const out = await r.json();
+  for (const o of out) if (o && o.error) throw new Error('redis: ' + o.error);
+  return out.map(o => o.result);
+}
+const parovi = arr => { const m = []; for (let i = 0; arr && i < arr.length; i += 2) m.push([arr[i], arr[i + 1]]); return m; };
+function dodajIgraca(g) { igraci.set(g.token, g); poId.set(g.id, g); if (g.id > seq.igrac) seq.igrac = g.id; }
+function dodajNalog(n) { nalozi.set(n.ime.toLowerCase(), n); tokNalog.set(n.token, n.ime); }
+
+async function ucitaj_() {
+  if (RURL && RTOK) {
+    const [ig, na] = await redis([['HGETALL', 'fk:igraci'], ['HGETALL', 'fk:nalozi']]);
+    for (const [, v] of parovi(ig)) try { dodajIgraca(JSON.parse(v)); } catch (e) {}
+    for (const [, v] of parovi(na)) try { dodajNalog(JSON.parse(v)); } catch (e) {}
+    console.log('Redis: igraca ' + igraci.size + ', naloga ' + nalozi.size);
+    return;
+  }
   try {
     const d = JSON.parse(fs.readFileSync(DATA, 'utf8'));
-    seq = Object.assign(seq, d.seq || {});
-    for (const g of d.igraci || []) { igraci.set(g.token, g); poId.set(g.id, g); }
-    console.log('ucitano igraca: ' + igraci.size);
-  } catch (e) { /* nema fajla */ }
+    for (const g of d.igraci || []) dodajIgraca(g);
+    for (const n of d.nalozi || []) dodajNalog(n);
+    console.log('data.json: igraca ' + igraci.size + ', naloga ' + nalozi.size + ' (bez Redisa podaci nisu trajni na Renderu)');
+  } catch (e) { console.log('nema spremljenih podataka' + (RURL ? '' : ' (Redis nije podesen)')); }
 }
-let prljavo = false;
-function spremiDisk() {
-  if (!prljavo) return;
-  prljavo = false;
-  const d = { seq, igraci: [...igraci.values()] };
-  fs.writeFile(DATA + '.tmp', JSON.stringify(d), e => { if (!e) fs.rename(DATA + '.tmp', DATA, () => {}); });
+const spreman = (async () => {
+  for (let i = 0; ; i++) {
+    try { await ucitaj_(); return; } catch (e) {
+      console.error('ucitavanje', e.message);
+      if (i >= 4) throw e; // ne pokreci se s praznim podacima preko postojecih
+      await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+    }
+  }
+})();
+
+let pise = false;
+async function spremi_() {
+  if (pise || !prljavi.size) return;
+  pise = true;
+  const tok = [...prljavi]; prljavi.clear();
+  try {
+    if (RURL && RTOK) {
+      const cmd = ['HSET', 'fk:igraci'];
+      for (const t of tok) { const g = igraci.get(t); if (g) cmd.push(t, JSON.stringify(g)); }
+      if (cmd.length > 2) await redis([cmd]);
+    }
+    const d = { igraci: [...igraci.values()], nalozi: [...nalozi.values()] };
+    fs.writeFile(DATA + '.tmp', JSON.stringify(d), e => { if (!e) fs.rename(DATA + '.tmp', DATA, () => {}); });
+  } catch (e) { console.error('spremanje', e.message); for (const t of tok) prljavi.add(t); }
+  finally { pise = false; }
 }
-ucitajDisk();
-setInterval(spremiDisk, 10000).unref();
+async function spremiNalog(n) {
+  if (RURL && RTOK) await redis([['HSET', 'fk:nalozi', n.ime.toLowerCase(), JSON.stringify(n)]]);
+  fs.writeFile(DATA + '.tmp', JSON.stringify({ igraci: [...igraci.values()], nalozi: [...nalozi.values()] }), e => { if (!e) fs.rename(DATA + '.tmp', DATA, () => {}); });
+}
+setInterval(() => { spreman.then(spremi_, () => {}); }, 15000).unref();
 
 // stari izazovi i dueli
 setInterval(() => {
@@ -102,7 +149,7 @@ function prijava(tok, d) {
     dres1: nvl(d1, g.dres1), dres2: nvl(d2, g.dres2), atributi: nvl(a, g.atributi),
     karijera: nvl(k, g.karijera), vidjen: now(),
   });
-  prljavo = true;
+  mark(g);
   return { ok: true, id: g.id };
 }
 
@@ -147,7 +194,7 @@ function lobi(tok, relej) {
   }
   const x = aktivanDuel(me.id, 180);
   return {
-    me: me.id, elo: me.elo, relej, online: nulls(online), top: nulls(top), zaMene: nulls(zaMene), moji: nulls(moji),
+    me: me.id, elo: me.elo, relej, nalog: tokNalog.get(tok) || null, online: nulls(online), top: nulls(top), zaMene: nulls(zaMene), moji: nulls(moji),
     duel: x ? x.id : null, duelTip: x ? x.tip : null,
     ja: { elo: me.elo, p: me.pobjede, nr: me.nerijeseno, i: me.porazi },
   };
@@ -208,7 +255,7 @@ function zavrsi(x, pobj) {
   Object.assign(x, { status: 'KRAJ', pobj, e1d: dd, e2d: -dd, azuriran: now() });
   if (a) { a.elo += dd; a.pobjede += pobj === 1 ? 1 : 0; a.porazi += pobj === 2 ? 1 : 0; a.nerijeseno += pobj === 0 ? 1 : 0; }
   if (b) { b.elo -= dd; b.pobjede += pobj === 2 ? 1 : 0; b.porazi += pobj === 1 ? 1 : 0; b.nerijeseno += pobj === 0 ? 1 : 0; }
-  prljavo = true;
+  mark(a); mark(b);
 }
 
 function rijesi(x) {
@@ -334,9 +381,46 @@ function mecKraj(tok, d, relej) {
   return duelStanje(tok, d, relej);
 }
 
+// ------------------------------------------------------------ nalozi
+const pokusaji = new Map(); // ime -> { n, t } pogresne lozinke
+const hesh = (l, salt) => crypto.scryptSync(String(l), salt, 32).toString('hex');
+function imeLoz(d) {
+  const ime = String(d.ime || '').trim(), loz = String(d.lozinka || '');
+  if (!/^[A-Za-z0-9_.\-]{3,20}$/.test(ime)) fail('Ime: 3 do 20 znakova (slova, brojevi, _ . -), bez razmaka.');
+  if (loz.length < 6 || loz.length > 100) fail('Lozinka mora imati bar 6 znakova.');
+  return [ime, loz];
+}
+async function registracija(tok, d) {
+  if (!tok || tok.length < 16 || tok.length > 64) fail('Neispravan token.');
+  const [ime, loz] = imeLoz(d);
+  if (nalozi.has(ime.toLowerCase())) fail('To ime je zauzeto, izaberi drugo.');
+  if (tokNalog.has(tok)) fail('Ovaj uređaj je već povezan s nalogom ' + tokNalog.get(tok) + '.');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const n = { ime, salt, hash: hesh(loz, salt), token: tok, kreiran: now() };
+  await spremiNalog(n); // prvo trajno, pa tek onda javi uspjeh
+  dodajNalog(n);
+  mark(igraci.get(tok)); spremi_();
+  return { ok: true, ime };
+}
+async function login(d) {
+  const [ime, loz] = imeLoz(d), k = ime.toLowerCase();
+  const p = pokusaji.get(k);
+  if (p && p.n >= 5 && sek(p.t) < 60) fail('Previše pogrešnih pokušaja. Sačekaj minut.');
+  const n = nalozi.get(k);
+  const h = hesh(loz, n ? n.salt : 'x');
+  if (!n || !crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(n.hash, 'hex'))) {
+    const q = p && sek(p.t) < 60 ? p : { n: 0, t: now() }; q.n++; pokusaji.set(k, q);
+    fail('Pogrešno ime ili lozinka.');
+  }
+  pokusaji.delete(k);
+  const g = igraci.get(n.token);
+  return { ok: true, ime: n.ime, token: n.token, k: (g && g.karijera) || null };
+}
+
 // ------------------------------------------------------------ ulaz: isti parametri kao APEX On-Demand proces
-function api(p, relej) {
+async function api(p, relej) {
   try {
+    await spreman;
     if (p.x01 === 'mec') return mec(p.x02, p.x03, p.x04);
     let d = {};
     if (p.p_clob_01) { d = JSON.parse(p.p_clob_01); if (!d || typeof d !== 'object') d = {}; }
@@ -346,12 +430,13 @@ function api(p, relej) {
       izazovi: () => izazovi_(t, d), odgovor: () => odgovor(t, d), otkazi: () => otkazi(t, d),
       duel_stanje: () => duelStanje(t, d, relej), potez: () => potez(t, d, relej),
       predaja: () => predaja(t, d, relej), mec_kraj: () => mecKraj(t, d, relej),
+      registracija: () => registracija(t, d), login: () => login(d),
     }[p.x01];
-    return JSON.stringify(f ? f() : { err: 'Nepoznata akcija' });
+    return JSON.stringify(f ? await f() : { err: 'Nepoznata akcija' });
   } catch (e) {
     if (!(e instanceof ApiErr)) console.error('api', p.x01, e);
     return JSON.stringify({ err: e instanceof ApiErr ? e.message : 'Greška na serveru.' });
   }
 }
 
-module.exports = { api, spremi: () => { prljavo = true; spremiDisk(); }, broj: () => igraci.size };
+module.exports = { api, spremi: () => { for (const t of igraci.keys()) prljavi.add(t); return spremi_(); }, broj: () => igraci.size, spreman };

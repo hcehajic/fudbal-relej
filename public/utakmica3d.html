@@ -97,12 +97,18 @@ canvas{display:block}
  #spb b{font-size:15px}
  #pow{bottom:auto;top:38%}
 }
+.klist{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-weight:600}
+.klist button{min-width:130px;min-height:38px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:var(--ink);font:700 16px "Barlow Condensed",sans-serif;cursor:pointer}
+.klist button.cap{background:var(--acc);color:#111}
+.kbl{margin:4px 0 6px;background:none;border:0;color:var(--acc);font:700 15px Barlow,sans-serif;text-decoration:underline;cursor:pointer;padding:4px 0}
+#keysov{z-index:5}
+#help a{pointer-events:auto}
 </style></head><body>
 <div id="load">Učitavanje stadiona…</div>
 <canvas id="c"></canvas>
 <div id="sb" hidden><span class="tm"><i class="sw" id="sw0"></i><b id="n0"></b></span><span class="sc" id="score">0 : 0</span><span class="tm"><b id="n1"></b><i class="sw" id="sw1"></i></span><span class="clk" id="clock">0'</span></div>
 <div id="stam" hidden>Kondicija<i><b id="stb"></b></i></div>
-<div id="top" hidden><button id="bSim" hidden title="Odsimuliraj ostatak utakmice">SIMULIRAJ</button><button id="bTouch" title="Kontrole na ekranu">DODIR</button><button id="bCam" title="Kamera (C)">KAMERA</button><button id="bPause" title="Pauza (P)">II</button></div>
+<div id="top" hidden><button id="bSim" hidden title="Odsimuliraj ostatak utakmice">SIMULIRAJ</button><button id="bKeys" title="Podesi tipke">TIPKE</button><button id="bTouch" title="Kontrole na ekranu">DODIR</button><button id="bCam" title="Kamera (C)">KAMERA</button><button id="bPause" title="Pauza (P)">II</button></div>
 <canvas id="mm" width="420" height="272" hidden></canvas>
 <div id="cap"></div><div id="tag" hidden></div>
 <div id="msg"></div>
@@ -110,7 +116,7 @@ canvas{display:block}
 <div id="pow"><b id="powb"></b></div>
 <div id="joy"><div id="knobBase"><div id="knob"></div></div></div>
 <div id="btns"><button id="bThru">KROZ</button><button id="bLob">LOB</button><button id="bSprint">SPRINT</button><button id="bSwitch" hidden>IGRAČ</button><button id="bPass">PAS</button><button id="bShoot">ŠUT</button></div>
-<div id="help">Kretanje <b>strelice</b> · Sprint <b>lijevi Shift</b><br>S loptom: pas <b>E</b> · kroz pas <b>W</b> · lob/centaršut <b>A</b> · šut <b>D</b> (drži za jačinu, kratko = plasirano)<br>Bez lopte: traži loptu / start <b>E</b> · klizeći <b>D</b><br>Lopta u zraku blizu tebe: <b>D</b> glava/volej na gol · <b>E</b> glavom dodaj · kamera <b>C</b><span id="hSw" hidden><br>Promjena igrača <b>Q</b></span></div>
+<div id="help"></div>
 
 <div class="ov" id="menu" hidden><div class="box">
  <h1>Utakmica 3D</h1>
@@ -122,13 +128,19 @@ canvas{display:block}
  <div class="lab">Protivnik</div><div class="seg" id="sDif"><button data-v="0">Slabiji</button><button data-v="1" class="on">Jednak</button><button data-v="2">Jači</button></div>
  <div class="lab">Trajanje</div><div class="seg" id="sLen"><button data-v="2">4 min</button><button data-v="3" class="on">6 min</button><button data-v="5">10 min</button></div>
  <div class="lab">Kamera</div><div class="seg" id="sCam"><button data-v="auto" class="on">Automatski</button><button data-v="tv">TV prenos</button><button data-v="wide">Široka TV</button><button data-v="behind">Iza igrača</button><button data-v="dyn">Dinamična</button><button data-v="top">Taktička</button><button data-v="end">Uzdužna</button></div>
+ <button type="button" class="kbl" id="sKeys">Podesi tipke</button>
  <button class="go" id="start">Izađi na teren</button>
 </div></div>
 <div class="ov" id="modeov" hidden><div class="box">
  <h1>Kako igraš?</h1><p>Izaberi prije početka utakmice.</p>
- <div class="lab">Kamera <span style="font-weight:500;color:#bcd2c4">(zapamti se; u igri mijenjaš tipkom C ili dugmetom KAMERA)</span></div><div class="seg" id="mCam" style="margin-bottom:12px"></div>
+ <div class="lab">Kamera <span style="font-weight:500;color:#bcd2c4">(zapamti se; u igri mijenjaš tipkom za kameru ili dugmetom KAMERA)</span></div><div class="seg" id="mCam" style="margin-bottom:8px"></div><button type="button" class="kbl" id="mKeys">Podesi tipke</button>
  <button class="go mbt" data-v="0">Solo<small>Upravljaš samo svojim igračem, saigrači igraju sami</small></button>
- <button class="go mbt" data-v="1">Timski<small>Upravljaš cijelom ekipom: kad dodaš loptu, preuzimaš igrača kojem si dodao; dugmetom IGRAČ (tipka Q) prelaziš na igrača označenog plavim prstenom (najbliži lopti; ako držiš smjer, bira u tom smjeru)</small></button>
+ <button class="go mbt" data-v="1">Timski<small>Upravljaš cijelom ekipom: kad dodaš loptu, preuzimaš igrača kojem si dodao; dugmetom IGRAČ (tipka za promjenu igrača) prelaziš na igrača označenog plavim prstenom (najbliži lopti; ako držiš smjer, bira u tom smjeru)</small></button>
+</div></div>
+<div class="ov" id="keysov" hidden><div class="box">
+ <h1>Tipke</h1><p>Klikni radnju pa pritisni novu tipku. Esc odustaje. Ako je tipka već zauzeta, dvije radnje zamijene tipke.</p>
+ <div class="klist" id="kList"></div>
+ <button class="go" id="kOk">Gotovo</button><button class="go" id="kDef" style="background:#eef3ee;margin-top:8px">Vrati zadane tipke</button>
 </div></div>
 <div class="ov" id="end" hidden><div class="box">
  <h1 id="eT">Kraj</h1><p id="eS"></p>
@@ -576,9 +588,9 @@ function execSet(choice,hdir){
   if(s.direct&&Math.random()<.75){all.forEach(p=>{if(p.wall>=0)p.jump=.55});const far=s.z>0?-1:1,tz=far*R(2,3.2)+gs()*.5;const sd=-far*d;shootAt(k,tz,R(1.5,2.2),R(18,21.5),{spin:sd*R(2.5,4)});com(`${nm(k)} izvodi slobodan udarac...`);return}
   const dec=decide(k,true);execDecision(k,dec);return}
 }
-function updSpBox(){const b=$('#spb');if(sp&&sp.type==='pen'&&sp.hgk===(GUEST?1:0)&&sp.taker!==me){b.innerHTML='<b>Braniš penal</b>'+(touch?'Džojstikom drži lijevo ili desno':'Drži strelicu lijevo ili desno')+' (ništa = sredina). Golman se baca u trenutku udarca.';b.hidden=false;return}
+function updSpBox(){const b=$('#spb');if(sp&&sp.type==='pen'&&sp.hgk===(GUEST?1:0)&&sp.taker!==me){b.innerHTML='<b>Braniš penal</b>'+(touch?'Džojstikom drži lijevo ili desno':'Drži '+kn('left')+' ili '+kn('right'))+' (ništa = sredina). Golman se baca u trenutku udarca.';b.hidden=false;return}
  if(!(sp&&sp.human&&sp.taker===me)){b.hidden=true;return}
- const t={throw:['Aut','S ubaci saigraču (strelice biraju kome)'],corner:['Korner','A centaršut · E kratko'],free:sp.direct?['Slobodan udarac','D šut (strelice = strana) · E pas · A ubacivanje']:['Slobodan udarac','E pas · A dugi pas'],pen:['Penal','Strelicama biraj stranu, drži D za jačinu'],goalkick:['Gol-aut',''],kickoff:['Početni udarac','E pas']}[sp.type];
+ const K=a=>kn(a),t={throw:['Aut',K('pass')+' ubaci saigraču (smjer bira kome)'],corner:['Korner',K('lob')+' centaršut · '+K('pass')+' kratko'],free:sp.direct?['Slobodan udarac',K('shoot')+' šut (smjer = strana) · '+K('pass')+' pas · '+K('lob')+' ubacivanje']:['Slobodan udarac',K('pass')+' pas · '+K('lob')+' dugi pas'],pen:['Penal','Smjerom biraj stranu, drži '+K('shoot')+' za jačinu'],goalkick:['Gol-aut',''],kickoff:['Početni udarac',K('pass')+' pas']}[sp.type];
  b.innerHTML=`<b>${t[0]}</b>${t[1]}`;b.hidden=false}
 
 /* =========================== AI POMOĆNE =========================== */
@@ -869,7 +881,7 @@ function update(dt){
  computeCtx();
  for(const h of HUM){if(!h)continue;let inp={x:0,z:0,m:0},spr=false;
   if(isHuman(h)){
-   if(h===me){inp=inputDir();if(cfg.bot)inp=botInput(dt);spr=!!(btn.sprint||keys.ShiftLeft||keys.ShiftRight||autoSpr())}
+   if(h===me){inp=inputDir();if(cfg.bot)inp=botInput(dt);spr=!!(btn.sprint||keys[KB.sprint]||autoSpr())}
    else{inp={x:REMI.x,z:REMI.z,m:REMI.m};spr=!!REMI.s}
    spr=spr&&h.sta>.05&&inp.m>.2;h.sta=cl(h.sta+(spr?-.055:.09)*dt,0,1);
    if(h.act){h.act.t-=dt;if(h.act.t<=0||ball.owner)h.act=null;else if(h.jump<=0&&ball.y>1.15&&Math.hypot(ball.x-h.x,ball.z-h.z)<2.3)h.jump=.5}
@@ -877,7 +889,7 @@ function update(dt){
   }
   h.inp=inp;h.spr=spr}
  stamina=me.sta;
- if(isHuman(me)&&phase==='play'&&ball.owner&&ball.owner.team===me.team&&ball.owner!==me&&time-me.touchT>12&&time-hintT>25){hintT=time;pmsg(me,touch?'Dodirni TRAŽI da ti saigrač doda loptu':'Pritisni E da ti saigrač doda loptu','',0,true)}
+ if(isHuman(me)&&phase==='play'&&ball.owner&&ball.owner.team===me.team&&ball.owner!==me&&time-me.touchT>12&&time-hintT>25){hintT=time;pmsg(me,touch?'Dodirni TRAŽI da ti saigrač doda loptu':'Pritisni '+kn('pass')+' da ti saigrač doda loptu','',0,true)}
  for(const p of all){
   let w;
   if(p.slide>0){p.slide-=dt;const k=Math.max(.2,p.slide/.55);w=[p.sdx*9*k,p.sdz*9*k];slideContact(p);if(p.slide<=0)p.stun=.5}
@@ -954,12 +966,13 @@ function checkClock(){
 
 /* =========================== UNOS =========================== */
 const keys={};let joy={x:0,z:0},btn={sprint:false},stamina=1,charge=-1,ck='shot';
-addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.repeat)return;keys[e.code]=true;
- if(e.code==='KeyD'){e.preventDefault();pressShoot()}if(e.code==='KeyE'){e.preventDefault();pressPass('ground')}if(e.code==='KeyW'){e.preventDefault();pressPass('through')}if(e.code==='KeyA'){e.preventDefault();pressLob()}
- if(e.code==='KeyQ'){e.preventDefault();pressSwitch()}if(e.code==='KeyC')toggleCam();if(e.code==='KeyP'||e.code==='Escape')togglePause()});
-addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyD')releaseShoot();if(e.code==='KeyA'&&(ck==='lob'||GUEST))releaseShoot()});
+addEventListener('keydown',e=>{if(KBcap){capKey(e);return}if(!$('#keysov').hidden){if(e.code==='Escape')closeKeys();return}
+ const c=e.code;if(c.startsWith('Arrow')||c==='Space'||Object.values(KB).includes(c))e.preventDefault();if(e.repeat)return;keys[c]=true;
+ if(c===KB.shoot)pressShoot();if(c===KB.pass)pressPass('ground');if(c===KB.through)pressPass('through');if(c===KB.lob)pressLob();
+ if(c===KB.sw)pressSwitch();if(c===KB.cam)toggleCam();if(c===KB.pause||c==='Escape')togglePause()});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code===KB.shoot)releaseShoot();if(e.code===KB.lob&&(ck==='lob'||GUEST))releaseShoot()});
 let touch=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0||'ontouchstart' in window;
-function setTouch(on){touch=on;$('#joy').style.display=on?'block':'none';$('#btns').style.display=on?'grid':'none';$('#help').style.display=on?'none':'block';$('#bTouch').classList.toggle('on',on)}
+function setTouch(on){touch=on;$('#joy').style.display=on?'block':'none';$('#btns').style.display=on?'grid':'none';$('#help').style.display=on?'none':'block';$('#bTouch').classList.toggle('on',on);$('#bKeys').hidden=on}
 setTouch(touch);if(!touch)addEventListener('touchstart',()=>{if(!touch)setTouch(true)},{passive:true});
 $('#bTouch').onclick=()=>setTouch(!touch);
 function autoSpr(){return touch&&Math.hypot(joy.x,joy.z)>.7}
@@ -974,7 +987,7 @@ bind($('#bShoot'),pressShoot,releaseShoot);bind($('#bLob'),pressLob,()=>{if(ck==
 $('#bCam').onclick=toggleCam;$('#bPause').onclick=togglePause;
 function recvPt(){if(GUEST||phase!=='play'||ball.owner)return null;const pa=ball.pass;const mine=pa&&pa.to===me&&pa.from!==me&&Math.hypot(ball.vx,ball.vz)>1.5;const loose=!pa&&ctx.chaser[me.team]===null&&Math.hypot(ball.x-me.x,ball.z-me.z)<7&&!(ball.shot&&!ball.shot.resolved);if(!mine&&!loose)return null;const r=interceptPt(me);return r}
 let botHold=0,botW={x:0,z:0,t:0};function botInput(dt){if(cfg.bot==='wander'||cfg.bot==='caller'){if(cfg.bot==='caller'){const o=ball.owner;if(o&&o.team===me.team&&o!==me&&time-me.touchT>8&&me.call<=0&&Math.random()<dt*.4)pressPass('ground')}if(ball.owner===me){botHold+=dt;if(botHold>.8){botHold=0;pressPass('ground')}return {x:0,z:0,m:0}}botW.t-=dt;if(botW.t<=0){botW.t=R(.5,1.5);const a=R(0,6.28),st=shapeTarget(me);const dx=st.x-me.x,dz=st.z-me.z,m=Math.hypot(dx,dz)||1;botW.x=Math.cos(a)*.6+dx/m*.8;botW.z=Math.sin(a)*.6+dz/m*.8}const m=Math.hypot(botW.x,botW.z)||1;return {x:botW.x/m,z:botW.z/m,m:Math.random()<.3?0:1}}if(ball.owner===me){botHold+=dt;if(botHold>.8){botHold=0;pressPass('ground')}const d=teams[me.team].dir;return {x:d*.8,z:0,m:.8}}botHold=0;const o=ball.owner;if(o&&o.team===me.team&&time-me.touchT>6&&me.call<=0&&Math.random()<dt*.5)pressPass('ground');let t=o&&o.team===me.team?(me.sup&&me.supT>0?me.sup:(support(me,0),me.sup||shapeTarget(me))):shapeTarget(me);if(!ball.owner&&Math.hypot(ball.x-me.x,ball.z-me.z)<9)t={x:ball.x,z:ball.z};const dx=t.x-me.x,dz=t.z-me.z,m=Math.hypot(dx,dz);if(m<1)return {x:0,z:0,m:0};return {x:dx/m,z:dz/m,m:1}}
-function rawDir(){if(REMODE)return {x:REMI.x,z:REMI.z,m:REMI.m};let x=joy.x,z=joy.z;if(keys.ArrowLeft)x-=1;if(keys.ArrowRight)x+=1;if(keys.ArrowUp)z-=1;if(keys.ArrowDown)z+=1;const m=Math.hypot(x,z);if(m>1){x/=m;z/=m}return {x,z,m:Math.min(m,1)}}
+function rawDir(){if(REMODE)return {x:REMI.x,z:REMI.z,m:REMI.m};let x=joy.x,z=joy.z;if(keys[KB.left])x-=1;if(keys[KB.right])x+=1;if(keys[KB.up])z-=1;if(keys[KB.down])z+=1;const m=Math.hypot(x,z);if(m>1){x/=m;z/=m}return {x,z,m:Math.min(m,1)}}
 function inputDir(){if(REMODE)return {x:REMI.x,z:REMI.z,m:REMI.m};const r=rawDir();const fx=camLook.x-camPos.x,fz=camLook.z-camPos.z,fm=Math.hypot(fx,fz)||1,ux=fx/fm,uz=fz/fm,rx=-uz,rz=ux;return {x:rx*r.x-ux*r.z,z:rz*r.x-uz*r.z,m:r.m}}
 const canTouch=()=>ball.owner===me||(!ball.owner&&Math.hypot(ball.x-me.x,ball.z-me.z)<1.5&&ball.y<1.5&&me.kickCd<=0);
 function dirOrFace(){const i=inputDir();return i.m>.3?{x:i.x,z:i.z,set:true}:{x:Math.sin(me.face),z:Math.cos(me.face),set:false}}
@@ -1147,7 +1160,7 @@ function updScore(){$('#score').textContent=`${score[0]} : ${score[1]}`}
 function togglePause(){if(phase==='menu'||phase==='end'||MPC)return;paused=!paused;msg(paused?'Pauza':'','',paused?1e9:.01);$('#bPause').textContent=paused?'▶':'II'}
 
 function newMatch(){
- newTeams();$('#bSwitch').hidden=!teamOn();$('#hSw').hidden=!teamOn();GL=[];score=[0,0];half=1;clockT=0;halfLen=cfg.len*60/2;stamina=1;updScore();
+ newTeams();updHelp();$('#bSwitch').hidden=!teamOn();$('#hSw').hidden=!teamOn();GL=[];score=[0,0];half=1;clockT=0;halfLen=cfg.len*60/2;stamina=1;updScore();
  TS=[0,1].map(()=>({poss:0,sh:0,ont:0,pa:0,pok:0,cor:0,fo:0,off:0,tk:0,sav:0,blk:0,int:0,gl:0,thr:0}));
  MS={g:0,a:0,sh:0,ont:0,pa:0,pok:0,tk:0,int:0,lost:0,off:0,tch:0};me.touchT=time;hintT=time;EV={goals:0,shots:0,saves:0,corners:0,throws:0,gks:0,fouls:0,offs:0,frees:0,pens:0,outs:0,wood:0};
  camMode=autoCam();startSet('kickoff',0,0,0);msg('Početak!','',1.2);com(`${teams[0].name} protiv ${teams[1].name}. Počinje utakmica!`);
@@ -1243,7 +1256,7 @@ function guestStep(dt){
 function netTick(now){
  if(GUEST){
   if(!gotSnap&&now-lastSnapT>1000){lastSnapT=now;msg('Čekam domaćina…','',1.2)}
-  if(now-lastInpT>40&&phase!=='menu'){lastInpT=now;const i=inputDir();const spr=!!(btn.sprint||keys.ShiftLeft||keys.ShiftRight||autoSpr());
+  if(now-lastInpT>40&&phase!=='menu'){lastInpT=now;const i=inputDir();const spr=!!(btn.sprint||keys[KB.sprint]||autoSpr());
    parent.postMessage({type:'m3d-inp',d:JSON.stringify({i:[q2(i.x),q2(i.z),q2(i.m),spr?1:0],e:evq})},'*')}
  }else{
   if(!remOK&&phase!=='menu'&&now-lastInpT>1500){lastInpT=now;msg('Čekam protivnika…','',1.6)}
@@ -1273,6 +1286,23 @@ function chooseMode(go){const o=$('#modeov'),mc=$('#mCam');{let cur=savedCam();i
 function benchStart(){cfg.auto=true;msg('Počinješ na klupi','Ulaziš u drugom poluvremenu',2);const step=()=>{for(let i=0;i<5&&half===1;i++)G.sim(6);if(half===1&&phase!=='end')setTimeout(step,0);else{cfg.auto=false;MS={g:0,a:0,sh:0,ont:0,pa:0,pok:0,tk:0,int:0,lost:0,off:0,tch:0};me.touchT=time;msg('Ulaziš u igru!','',2);com('Trener te uvodi u igru.')}};setTimeout(step,1500)}
 requestAnimationFrame(loop);
 
+/* podesive tipke */
+const KB_DEF={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',pass:'KeyS',through:'KeyW',lob:'KeyA',shoot:'KeyD',sw:'KeyQ',cam:'KeyC',pause:'KeyP'};
+const KB_N=[['up','Naprijed (gore)'],['down','Nazad (dolje)'],['left','Lijevo'],['right','Desno'],['sprint','Sprint'],['pass','Pas · traži loptu · start'],['through','Kroz pas'],['lob','Lob · centaršut'],['shoot','Šut · klizeći start'],['sw','Promjena igrača'],['cam','Kamera'],['pause','Pauza']];
+let KB=Object.assign({},KB_DEF),KBcap=null,kbPaused=false;
+try{const v=JSON.parse(localStorage.getItem('fk3d-keys')||'null');if(v)for(const k in KB_DEF)if(typeof v[k]==='string'&&v[k])KB[k]=v[k]}catch(e){}
+function saveKB(){try{localStorage.setItem('fk3d-keys',JSON.stringify(KB))}catch(e){}}
+function kn(a){const c=KB[a]||'';const M={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftLeft:'lijevi Shift',ShiftRight:'desni Shift',ControlLeft:'lijevi Ctrl',ControlRight:'desni Ctrl',AltLeft:'lijevi Alt',AltRight:'desni Alt',Space:'Razmak',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',Backslash:'\\'};return M[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ')}
+function helpHtml(){const b=a=>'<b>'+kn(a)+'</b>';return 'Kretanje '+b('up')+' '+b('left')+' '+b('down')+' '+b('right')+' · Sprint '+b('sprint')+'<br>S loptom: pas '+b('pass')+' · kroz pas '+b('through')+' · lob/centaršut '+b('lob')+' · šut '+b('shoot')+' (drži za jačinu, kratko = plasirano)<br>Bez lopte: traži loptu / start '+b('pass')+' · klizeći '+b('shoot')+'<br>Lopta u zraku: '+b('shoot')+' glava/volej na gol · '+b('pass')+' glavom dodaj · kamera '+b('cam')+'<span id="hSw"'+(teamOn()?'':' hidden')+'><br>Promjena igrača '+b('sw')+'</span><br><a href="#" id="hKeys" style="color:#ffd23f">Podesi tipke</a>'}
+function updHelp(){const h=$('#help');if(!h)return;h.innerHTML=helpHtml();$('#hKeys').onclick=e=>{e.preventDefault();openKeys()}}
+function drawKeys(){$('#kList').innerHTML=KB_N.map(([a,n])=>'<span>'+n+'</span><button type="button" data-a="'+a+'" class="'+(KBcap===a?'cap':'')+'">'+(KBcap===a?'Pritisni tipku…':kn(a))+'</button>').join('')}
+function openKeys(){KBcap=null;drawKeys();$('#keysov').hidden=false;if(!MPC&&phase!=='menu'&&phase!=='end'&&!paused){paused=true;kbPaused=true}}
+function closeKeys(){KBcap=null;$('#keysov').hidden=true;for(const k in keys)keys[k]=false;if(kbPaused){paused=false;kbPaused=false}updHelp();if(sp)updSpBox()}
+function capKey(e){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){KBcap=null;drawKeys();return}const a=KBcap,o=Object.keys(KB).find(k=>k!==a&&KB[k]===e.code);if(o)KB[o]=KB[a];KB[a]=e.code;KBcap=null;saveKB();drawKeys()}
+$('#kList').onclick=e=>{const b=e.target.closest('button');if(!b)return;KBcap=b.dataset.a;drawKeys()};
+$('#kOk').onclick=closeKeys;$('#kDef').onclick=()=>{KB=Object.assign({},KB_DEF);KBcap=null;saveKB();drawKeys()};
+$('#bKeys').onclick=openKeys;$('#mKeys').onclick=openKeys;$('#sKeys').onclick=openKeys;
+updHelp();
 /* test pristup */
 window.G={cfg,get phase(){return phase},get score(){return score},get TS(){return TS},get MS(){return MS},get EV(){return EV},get ball(){return ball},get me(){return me},get sp(){return sp},teams:()=>teams,
  give(){gain(me);phase='play';sp=null},cross(){phase='play';sp=null;const d=teams[me.team].dir;me.x=d*(HL-9);me.z=0;me.vx=me.vz=0;const w=teams[me.team].players.find(q=>q!==me&&q.role!=='GK');w.x=d*(HL-12);w.z=26;ball.x=w.x+.4;ball.z=w.z;ball.y=BR;gain(w);w.ctrlT=0;passTo(w,me,me.x,me.z,'cross')},lobTest(){phase='play';sp=null;const d=teams[me.team].dir;me.x=d*(HL-20);me.z=3;gain(me)},key(c,up){dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code:c}))},
